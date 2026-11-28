@@ -6,7 +6,7 @@ browser: nothing is uploaded, no accounts, no tracking.
 
 Status: phase 1 (import, key normalisation, matcher, pitch tip, demo library), phase 2 (library view, next track panel,
 key wheel), phase 3 (set builder, bridge from A to B, set health check, export) and phase 4a (vinyl fields, quick key
-and BPM entry, pitch-fader range, no key lock, the records view) are done. See [PLAN.md](PLAN.md) for what is coming.
+and BPM entry, pitch-fader range, no key lock, the records view) are done.
 
 - Imports rekordbox XML, Traktor NML, VirtualDJ XML, CSV, M3U and Discogs collection CSV.
 - A virtualised library view with search and filters, built to stay smooth at 10,000 tracks.

@@ -1,6 +1,6 @@
 # Changelog
 
-All notable changes to Crate Compass, grouped by the phase in [PLAN.md](PLAN.md) that built them.
+All notable changes to Crate Compass, grouped by the phase that built them.
 
 ## Fix round 3.3
 
