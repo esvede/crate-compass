@@ -18,6 +18,7 @@ import {
 import type { ManualEdit } from '../core/trackEdit';
 import type { Library, Track } from '../core/types';
 import { plural } from './format';
+import { Key } from './Key';
 
 type EnergyFilter = 'up' | 'down' | null;
 
@@ -56,21 +57,25 @@ function TrackPicker(props: { library: Library; onSelect: (id: string) => void }
   );
 }
 
-function MatchRow(props: { match: Match; notation: KeyNotation; onSelect: (id: string) => void }): JSX.Element {
+function MatchRow(props: { match: Match; notation: KeyNotation; rank: number; isFirst: boolean; onSelect: (id: string) => void }): JSX.Element {
   const { match } = props;
+  const relClass = match.key === null ? '' : match.key.score >= SAFE_SCORE ? ' rel-same' : ' rel-step';
   return (
-    <li class="match-row">
-      <div class="match-main">
-        <span class="match-title">{trackLabel(match.track)}</span>
-        <span class="muted">
-          {match.track.key ? formatKey(match.track.key, props.notation) : 'no key'}
-          {match.track.bpm !== undefined ? ` - ${match.track.bpm} BPM` : ''}
-        </span>
+    <li class={`match-row${relClass}`}>
+      <div class="match-line">
+        <span class="match-rank num">{props.rank}</span>
+        <div class="match-main">
+          <span class="match-title">{trackLabel(match.track)}</span>
+          <span class="muted">
+            {match.track.key ? <Key keyCode={match.track.key} label={formatKey(match.track.key, props.notation)} /> : 'no key'}
+            {match.track.bpm !== undefined ? ` - ${match.track.bpm} BPM` : ''}
+          </span>
+          <p class="muted match-reasons">{match.reasons.join(', ')}</p>
+        </div>
+        <button type="button" class={props.isFirst ? 'mix' : 'link'} onClick={() => props.onSelect(match.track.id)}>
+          Mix into this next
+        </button>
       </div>
-      <p class="muted match-reasons">{match.reasons.join(', ')}</p>
-      <button type="button" class="link" onClick={() => props.onSelect(match.track.id)}>
-        Mix into this next
-      </button>
     </li>
   );
 }
@@ -398,64 +403,73 @@ export function NextTrackPanel(props: {
 
   return (
     <section class="next-track">
-      <h2>{trackLabel(from)}</h2>
-      <p class="muted">
-        {formatKey(from.key, notation)}
-        {from.bpm !== undefined ? ` - ${from.bpm} BPM` : ''}
-        {vinylSummary(from) === '' ? '' : ' - '}
-        {vinylSummary(from)}
-        {from.flags.includes('manual-entry') ? ' - entered by you' : ''}
-      </p>
-      <ManualEntry track={from} notation={notation} records={recordNames} onSave={saveEdit} />
-      <div class="chips" role="group" aria-label="Filters">
-        <button type="button" class={safeOnly ? 'chip active' : 'chip'} aria-pressed={safeOnly} onClick={() => setSafeOnly((v) => !v)}>
-          Safe only
-        </button>
-        <button
-          type="button"
-          class={energyFilter === 'up' ? 'chip active' : 'chip'}
-          aria-pressed={energyFilter === 'up'}
-          onClick={() => setEnergyFilter((v) => (v === 'up' ? null : 'up'))}
-        >
-          Energy up
-        </button>
-        <button
-          type="button"
-          class={energyFilter === 'down' ? 'chip active' : 'chip'}
-          aria-pressed={energyFilter === 'down'}
-          onClick={() => setEnergyFilter((v) => (v === 'down' ? null : 'down'))}
-        >
-          Energy down
-        </button>
-        <button
-          type="button"
-          class={noKeyLock ? 'chip active' : 'chip'}
-          aria-pressed={noKeyLock}
-          onClick={() => setNoKeyLock((v) => !v)}
-        >
-          No key lock
-        </button>
+      <div class="now">
+        <p class="eyebrow">Playing now</p>
+        <h2 class="now-title">{trackLabel(from)}</h2>
+        <p class="muted now-facts">
+          <Key keyCode={from.key} label={formatKey(from.key, notation)} />
+          {from.bpm !== undefined ? ` - ${from.bpm} BPM` : ''}
+          {vinylSummary(from) === '' ? '' : ' - '}
+          {vinylSummary(from)}
+          {from.flags.includes('manual-entry') ? ' - entered by you' : ''}
+        </p>
       </div>
-      {noKeyLock && (
-        <NoKeyLock from={from} notation={notation} pitchRange={pitchRange} pitchPercent={pitchPercent} onPitchChange={setPitchPercent} />
-      )}
-      {filtered.length === 0 ? (
-        <p class="muted">{emptyReason(effectiveFrom, library, matches, safeOnly, energyFilter)}</p>
-      ) : (
-        <>
-          <p class="muted">
-            {filtered.length} {plural(filtered.length, 'suggestion')}
-          </p>
-          <ul class="match-list">
-            {filtered.slice(0, 100).map((m) => (
-              <MatchRow key={m.track.id} match={m} notation={notation} onSelect={props.onSelect} />
-            ))}
-          </ul>
-        </>
-      )}
-      <button type="button" onClick={props.onClear}>
-        Choose a different track
-      </button>
+      <div class="next-body">
+        <div class="next-main">
+          {filtered.length === 0 ? (
+            <p class="muted">{emptyReason(effectiveFrom, library, matches, safeOnly, energyFilter)}</p>
+          ) : (
+            <>
+              <p class="muted">
+                {filtered.length} {plural(filtered.length, 'suggestion')}
+              </p>
+              <ul class="match-list">
+                {filtered.slice(0, 100).map((m, i) => (
+                  <MatchRow key={m.track.id} match={m} notation={notation} rank={i + 1} isFirst={i === 0} onSelect={props.onSelect} />
+                ))}
+              </ul>
+            </>
+          )}
+          <button type="button" onClick={props.onClear}>
+            Choose a different track
+          </button>
+        </div>
+        <aside class="next-aside">
+          <div class="chips" role="group" aria-label="Filters">
+            <button type="button" class={safeOnly ? 'chip active' : 'chip'} aria-pressed={safeOnly} onClick={() => setSafeOnly((v) => !v)}>
+              Safe only
+            </button>
+            <button
+              type="button"
+              class={energyFilter === 'up' ? 'chip active' : 'chip'}
+              aria-pressed={energyFilter === 'up'}
+              onClick={() => setEnergyFilter((v) => (v === 'up' ? null : 'up'))}
+            >
+              Energy up
+            </button>
+            <button
+              type="button"
+              class={energyFilter === 'down' ? 'chip active' : 'chip'}
+              aria-pressed={energyFilter === 'down'}
+              onClick={() => setEnergyFilter((v) => (v === 'down' ? null : 'down'))}
+            >
+              Energy down
+            </button>
+            <button
+              type="button"
+              class={noKeyLock ? 'chip active' : 'chip'}
+              aria-pressed={noKeyLock}
+              onClick={() => setNoKeyLock((v) => !v)}
+            >
+              No key lock
+            </button>
+          </div>
+          {noKeyLock && (
+            <NoKeyLock from={from} notation={notation} pitchRange={pitchRange} pitchPercent={pitchPercent} onPitchChange={setPitchPercent} />
+          )}
+          <ManualEntry track={from} notation={notation} records={recordNames} onSave={saveEdit} />
+        </aside>
+      </div>
     </section>
   );
 }

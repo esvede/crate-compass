@@ -6,6 +6,7 @@ import { groupByRelease } from '../core/vinyl';
 import type { RecordGroup } from '../core/vinyl';
 import type { Library } from '../core/types';
 import { plural } from './format';
+import { Key } from './Key';
 
 function recordMeta(group: RecordGroup): string {
   const parts: string[] = [];
@@ -29,27 +30,27 @@ function Record(props: { group: RecordGroup; notation: KeyNotation; onSelect: (i
         <table>
           <thead>
             <tr>
-              <th>Side</th>
-              <th>Position</th>
+              <th class="col-side">Side</th>
+              <th class="col-position">Position</th>
               <th>Title</th>
               <th>Key</th>
               <th class="num">BPM</th>
-              <th class="num">RPM</th>
+              <th class="num col-rpm">RPM</th>
             </tr>
           </thead>
           <tbody>
             {group.tracks.map((t) => (
               <tr key={t.id}>
-                <td>{t.vinyl?.side ?? ''}</td>
-                <td>{t.vinyl?.position ?? ''}</td>
-                <td>
+                <td class="col-side">{t.vinyl?.side ?? ''}</td>
+                <td class="col-position">{t.vinyl?.position ?? ''}</td>
+                <td class="col-title ellipsis">
                   <button type="button" class="link" onClick={() => props.onSelect(t.id)}>
                     {t.title}
                   </button>
                 </td>
-                <td class="key">{t.key ? formatKey(t.key, props.notation) : 'key unknown'}</td>
+                <td class="key">{t.key ? <Key keyCode={t.key} label={formatKey(t.key, props.notation)} /> : 'key unknown'}</td>
                 <td class="num">{t.bpm ?? ''}</td>
-                <td class="num">{t.vinyl?.rpm ?? ''}</td>
+                <td class="num col-rpm">{t.vinyl?.rpm ?? ''}</td>
               </tr>
             ))}
           </tbody>

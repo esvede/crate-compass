@@ -1,33 +1,115 @@
-/* Tokens. Spacing follows 8, 16, 32, 64, 128. Colour is reserved for meaning. */
+/* Crate Compass: the Signaal look. Black, white and one signal green for "this fits". No cards, no
+   tints per key: lines, size and weight carry the hierarchy. Spacing follows 8, 16, 32, 64, 128. */
+
+@font-face {
+  font-family: 'Archivo';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('/fonts/Archivo-400.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Archivo';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url('/fonts/Archivo-500.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Archivo';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url('/fonts/Archivo-600.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Archivo';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('/fonts/Archivo-700.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Archivo';
+  font-style: normal;
+  font-weight: 800;
+  font-display: swap;
+  src: url('/fonts/Archivo-800.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Geist Mono';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('/fonts/GeistMono-400.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Geist Mono';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url('/fonts/GeistMono-500.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Geist Mono';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url('/fonts/GeistMono-600.woff2') format('woff2');
+}
+
 :root {
   --space-1: 8px;
   --space-2: 16px;
   --space-3: 32px;
   --space-4: 64px;
   --space-5: 128px;
-  --radius: 8px;
-  --font: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-  --font-mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  --radius: 0px;
+  --font: 'Archivo', 'Segoe UI', system-ui, sans-serif;
+  --font-mono: 'Geist Mono', 'Cascadia Mono', Consolas, monospace;
 
-  --bg: #111315;
-  --surface: #1a1d20;
-  --border: #2b3035;
-  --text: #e8eaed;
-  --text-muted: #9aa2ab;
-  --accent: #7cc4a4;
+  --bg: #0b0b0b;
+  --bg-2: #0b0b0b;
+  --bg-3: #171717;
+  --line: #2e2e2e;
+  --line-2: #1e1e1e;
+  --ink: #f3f3f3;
+  --ink-2: #a8a8a8;
+  --ink-3: #7a7a7a;
+  --accent: #27d17f;
+  --accent-ink: #052013;
+  --same: #27d17f;
+  --step: #f3f3f3;
+  --far: #3a3a3a;
   --warning: #e0b15a;
-  --danger: #e58a7e;
-  --focus: #9ad1ff;
+  --danger: #ff9478;
+  --focus: #8fc1ff;
+
+  --pill-bg: transparent;
+  --pill-ink: var(--ink);
+  --pill-line: var(--ink);
+  --pill-icon-bg: var(--ink);
+  --pill-icon-ink: var(--bg);
+  --pill-on-bg: var(--ink);
+  --pill-on-ink: var(--bg);
+  --pill-on-line: var(--ink);
 }
 
 @media (prefers-color-scheme: light) {
   :root {
-    --bg: #fafaf8;
-    --surface: #ffffff;
-    --border: #dcdfe3;
-    --text: #1b1e21;
-    --text-muted: #5d6670;
-    --accent: #1f7a57;
+    --bg: #ffffff;
+    --bg-2: #ffffff;
+    --bg-3: #f4f4f4;
+    --line: #d9d9d9;
+    --line-2: #ececec;
+    --ink: #111111;
+    --ink-2: #555555;
+    --ink-3: #757575;
+    --accent: #0d8255;
+    --accent-ink: #ffffff;
+    --same: #0d8255;
+    --step: #111111;
+    --far: #c4c4c4;
     --warning: #8a5a00;
     --danger: #b3392b;
     --focus: #0b62c4;
@@ -38,30 +120,45 @@
   box-sizing: border-box;
 }
 
+html {
+  -webkit-text-size-adjust: 100%;
+}
+
 body {
   margin: 0;
   background: var(--bg);
-  color: var(--text);
-  font: 16px/1.5 var(--font);
+  color: var(--ink);
+  font: 400 15px/1.45 var(--font);
+  font-feature-settings: 'tnum' 1;
 }
 
 main {
-  max-width: 960px;
+  max-width: 1760px;
+  width: 100%;
   margin: 0 auto;
-  padding: var(--space-4) var(--space-2) var(--space-5);
+  padding: var(--space-3) var(--space-3) var(--space-4);
 }
 
 h1 {
-  font-size: 2rem;
-  font-weight: 650;
-  letter-spacing: -0.02em;
-  margin: 0 0 var(--space-1);
+  display: inline-block;
+  font-size: 14px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  margin: 0 0 var(--space-3);
 }
 
 h2 {
   font-size: 1.25rem;
   font-weight: 600;
+  letter-spacing: -0.01em;
   margin: var(--space-3) 0 var(--space-2);
+}
+
+h3 {
+  font-size: 1rem;
+  font-weight: 600;
+  margin: var(--space-3) 0 var(--space-1);
 }
 
 p {
@@ -69,13 +166,17 @@ p {
 }
 
 .muted {
-  color: var(--text-muted);
+  color: var(--ink-2);
 }
 
 .lead {
-  color: var(--text-muted);
-  max-width: 60ch;
+  color: var(--ink-2);
+  max-width: 70ch;
   margin-bottom: var(--space-3);
+}
+
+a {
+  color: inherit;
 }
 
 :focus-visible {
@@ -83,33 +184,116 @@ p {
   outline-offset: 2px;
 }
 
+/* Numbers: BPM, key, energy, rank, always in the mono font with tabular figures. */
+.num,
+.num-input,
+.rank,
+.match-rank,
+.bpm,
+.stat dd,
+.set-row-index,
+.energy-axis-label,
+.key b {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+/* The pill button, formula per the house rule: icon concentric, gap measured, edge compensated. */
 button,
-select {
+.chip,
+.pill {
+  --py: 0.5em;
+  --px: 1em;
+  --pill: calc(var(--py) + 0.5lh);
+  --r: var(--pill);
+  --edge: calc(var(--r) * (1 - pi / 4) * var(--r) / var(--pill));
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1.3;
+  gap: max(var(--py), calc(var(--px) - (1lh - 1cap) / 2));
+  padding: var(--py) calc(var(--px) + var(--edge)) var(--py) var(--px);
+  border-radius: var(--pill);
+  background: var(--pill-bg);
+  color: var(--pill-ink);
+  border: 1px solid var(--pill-line);
   font: inherit;
-  color: inherit;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  padding: var(--space-1) var(--space-2);
-}
-
-button {
+  font-size: 13px;
+  font-weight: 500;
   cursor: pointer;
+  white-space: nowrap;
 }
 
-button.primary {
-  background: var(--accent);
-  border-color: var(--accent);
+button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+button.primary,
+.chip.active,
+.pill.on {
+  background: var(--pill-on-bg);
+  color: var(--pill-on-ink);
+  border-color: var(--pill-on-line);
+}
+
+/* The one solid call to action in a list: ink block, square corners, never a pill. */
+button.mix {
+  --py: 0.4em;
+  --px: 0.8em;
+  border-radius: 0;
+  background: var(--ink);
   color: var(--bg);
+  border-color: var(--ink);
   font-weight: 600;
 }
 
 button.link {
+  display: inline;
   background: none;
   border: none;
   padding: 0;
-  color: var(--text-muted);
+  color: var(--ink-2);
   text-decoration: underline;
+  font-weight: 400;
+  font-size: inherit;
+}
+
+button.link:hover:not(:disabled) {
+  color: var(--ink);
+}
+
+select {
+  font: inherit;
+  color: var(--ink);
+  background: var(--bg-2);
+  border: 1px solid var(--ink);
+  border-radius: var(--radius);
+  padding: 6px var(--space-1);
+}
+
+input {
+  font: inherit;
+  color: var(--ink);
+  background: none;
+  border: none;
+  border-bottom: 1px solid var(--ink);
+  border-radius: 0;
+  padding: 6px 2px;
+}
+
+input::placeholder {
+  color: var(--ink-3);
+}
+
+input[type='search'] {
+  min-width: 16ch;
+}
+
+input:focus-visible,
+select:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
 }
 
 .drop {
@@ -118,9 +302,8 @@ button.link {
   align-items: center;
   gap: var(--space-2);
   padding: var(--space-4) var(--space-2);
-  border: 1px dashed var(--border);
-  border-radius: var(--radius);
-  background: var(--surface);
+  border: 1px dashed var(--ink);
+  border-radius: 0;
   text-align: center;
 }
 
@@ -147,30 +330,30 @@ button.link {
   margin-top: var(--space-2);
 }
 
+/* Stats: a line of facts, not cards. A hairline under each, the number large and mono. */
 .stats {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
-  gap: var(--space-2);
-  margin: 0;
+  gap: var(--space-3) var(--space-2);
+  margin: 0 0 var(--space-3);
+  padding: var(--space-2) 0;
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
 }
 
 .stat {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  padding: var(--space-2);
+  padding: 0;
 }
 
 .stat dt {
-  color: var(--text-muted);
-  font-size: 0.875rem;
+  color: var(--ink-2);
+  font-size: 0.8125rem;
 }
 
 .stat dd {
-  margin: 0;
-  font-size: 1.5rem;
+  margin: 4px 0 0;
+  font-size: 1.75rem;
   font-weight: 600;
-  font-variant-numeric: tabular-nums;
 }
 
 .stat.warn dd {
@@ -179,8 +362,8 @@ button.link {
 
 .table-wrap {
   overflow-x: auto;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
+  border: 1px solid var(--line);
+  border-radius: 0;
 }
 
 table {
@@ -193,7 +376,7 @@ th,
 td {
   text-align: left;
   padding: var(--space-1) var(--space-2);
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid var(--line-2);
   white-space: nowrap;
 }
 
@@ -202,19 +385,17 @@ tr:last-child td {
 }
 
 th {
-  color: var(--text-muted);
+  color: var(--ink-3);
   font-weight: 500;
-  font-size: 0.875rem;
+  font-size: 0.75rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  border-bottom: 1px solid var(--line);
 }
 
 td.num,
 th.num {
   text-align: right;
-  font-variant-numeric: tabular-nums;
-}
-
-td.key {
-  font-family: var(--font-mono);
 }
 
 .mapping {
@@ -229,15 +410,18 @@ td.key {
   flex-direction: column;
   gap: 4px;
   font-size: 0.875rem;
-  color: var(--text-muted);
+  color: var(--ink-2);
 }
 
 details {
   margin-top: var(--space-2);
+  border-top: 1px solid var(--line-2);
+  padding-top: var(--space-1);
 }
 
 summary {
   cursor: pointer;
+  color: var(--ink-2);
 }
 
 ul {
@@ -247,7 +431,10 @@ ul {
 
 footer {
   margin-top: var(--space-4);
-  font-size: 0.875rem;
+  font-size: 0.8125rem;
+  color: var(--ink-2);
+  border-top: 1px solid var(--line);
+  padding-top: var(--space-2);
 }
 
 /* Importing state */
@@ -262,10 +449,10 @@ footer {
 }
 
 .spinner {
-  width: 32px;
-  height: 32px;
+  width: 28px;
+  height: 28px;
   border-radius: 50%;
-  border: 3px solid var(--border);
+  border: 2px solid var(--line);
   border-top-color: var(--accent);
   animation: spin 0.8s linear infinite;
 }
@@ -292,34 +479,34 @@ footer {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-1);
-  border-bottom: 1px solid var(--border);
+  gap: var(--space-3);
+  border-bottom: 1px solid var(--ink);
   margin-bottom: var(--space-3);
-  padding-bottom: var(--space-1);
+  padding-bottom: 0;
 }
 
 .tab {
   background: none;
-  border: 1px solid transparent;
-  border-radius: var(--radius);
-  padding: var(--space-1) var(--space-2);
-  color: var(--text-muted);
+  border: none;
+  border-radius: 0;
+  padding: var(--space-1) 0;
+  margin-bottom: -1px;
+  color: var(--ink-3);
+  font-weight: 500;
 }
 
 .tab.active {
-  background: var(--surface);
-  border-color: var(--border);
-  color: var(--text);
-  font-weight: 600;
+  color: var(--ink);
+  box-shadow: 0 2px 0 var(--ink);
 }
 
 .notation-picker {
   margin-left: auto;
-  font-size: 0.875rem;
 }
 
+.notation-picker,
 .pitch-picker {
-  font-size: 0.875rem;
+  font-size: 0.8125rem;
 }
 
 /* Filters and chips, shared by the library view and the next track panel */
@@ -332,22 +519,12 @@ footer {
   margin-bottom: var(--space-2);
 }
 
-.filters input[type='search'] {
-  font: inherit;
-  color: inherit;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  padding: var(--space-1) var(--space-2);
-  min-width: 14ch;
-}
-
 .filter-field {
   display: flex;
   flex-direction: column;
   gap: 4px;
-  font-size: 0.875rem;
-  color: var(--text-muted);
+  font-size: 0.8125rem;
+  color: var(--ink-2);
 }
 
 .filter-field > input,
@@ -367,26 +544,43 @@ footer {
   margin-bottom: var(--space-2);
 }
 
-.chip {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  padding: 4px var(--space-2);
+/* Key glyph: a ring with a tick at the key's clock position, a filled centre dot for a minor key.
+   Colour is never the only carrier of which key this is: the printed label sits right beside it. */
+.key {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
   font-size: 0.8125rem;
-  color: var(--text-muted);
 }
 
-.chip.active {
-  border-color: var(--accent);
-  color: var(--accent);
-  font-weight: 600;
+.key .kg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+
+.kg-ring {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.3;
+}
+
+.kg-tick {
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+.kg-dot {
+  fill: currentColor;
 }
 
 /* Library view: a virtualised, grid-based table */
 
 .grid-table {
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
+  border: 1px solid var(--line);
+  border-radius: 0;
   overflow: hidden;
 }
 
@@ -399,7 +593,7 @@ footer {
 }
 
 .track-grid {
-  grid-template-columns: 2.2fr 1.6fr 64px 64px 64px 1.2fr 56px 1fr;
+  grid-template-columns: 2.2fr 1.6fr 64px 96px 64px 1.2fr 56px 1fr;
 }
 
 /* Below this width the full 8-column row no longer fits: keep the columns a DJ scans first
@@ -407,7 +601,7 @@ footer {
    independently-scrolling axis next to the virtualised list. */
 @media (max-width: 640px) {
   .track-grid {
-    grid-template-columns: 2fr 1.6fr 56px 56px;
+    grid-template-columns: 2fr 1.6fr 56px 72px;
   }
 
   .col-energy,
@@ -420,10 +614,11 @@ footer {
 
 .grid-head {
   height: 36px;
-  background: var(--surface);
-  color: var(--text-muted);
-  font-size: 0.8125rem;
-  border-bottom: 1px solid var(--border);
+  color: var(--ink-3);
+  font-size: 0.75rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  border-bottom: 1px solid var(--line);
 }
 
 button.grid-row {
@@ -431,7 +626,8 @@ button.grid-row {
   height: 100%;
   background: none;
   border: none;
-  border-bottom: 1px solid var(--border);
+  border-radius: 0;
+  border-bottom: 1px solid var(--line-2);
   text-align: left;
   font: inherit;
   color: inherit;
@@ -439,11 +635,11 @@ button.grid-row {
 }
 
 button.grid-row:hover {
-  background: var(--surface);
+  background: var(--bg-3);
 }
 
 button.grid-row.selected {
-  background: var(--surface);
+  background: var(--bg-3);
   box-shadow: inset 2px 0 0 var(--accent);
 }
 
@@ -475,68 +671,155 @@ button.grid-row:focus-visible {
   right: 0;
 }
 
-/* Next track panel */
+/* Next track panel: the playing track as the one focal point, suggestions in the main column, the
+   track's own controls in a side column of 448 to 480px, per the house rule. */
 
-.next-track h2 {
-  margin-top: 0;
+.now .eyebrow {
+  margin: 0 0 var(--space-1);
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--accent);
 }
 
-.pick-list {
-  list-style: none;
+.now-title {
   margin: 0;
-  padding: 0;
-  max-height: 360px;
-  overflow-y: auto;
+  font-size: 2.5rem;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  font-weight: 800;
 }
 
-.pick-list li {
-  border-bottom: 1px solid var(--border);
+.now-facts {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  font-size: 0.9375rem;
+  margin: var(--space-1) 0 var(--space-3);
 }
 
-.pick-list button {
-  display: block;
-  width: 100%;
-  padding: var(--space-1) 0;
-  text-align: left;
+.now-facts .key {
+  font-size: 0.9375rem;
+}
+
+.now-facts .key .kg {
+  width: 20px;
+  height: 20px;
+}
+
+.next-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 464px;
+  gap: var(--space-3);
+  align-items: start;
+}
+
+@media (max-width: 860px) {
+  .next-body {
+    grid-template-columns: 1fr;
+  }
+
+  /* The filters and the key/BPM entry decide which of the many suggestions show: reachable
+     before the list, not after a long scroll past it. */
+  .next-aside {
+    order: -1;
+  }
+}
+
+.next-aside {
+  min-width: 0;
 }
 
 .match-list {
   list-style: none;
   margin: 0;
   padding: 0;
+  border-top: 1px solid var(--ink);
 }
 
 .match-row {
   padding: var(--space-2) 0;
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid var(--line-2);
 }
 
 .match-row.warn {
   color: var(--warning);
 }
 
+.match-line {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 0 var(--space-2);
+}
+
+.match-rank {
+  color: var(--ink-3);
+  font-size: 1.125rem;
+  padding-top: 2px;
+}
+
+.match-row.rel-same .match-rank {
+  color: var(--same);
+}
+
 .match-main {
+  min-width: 0;
   display: flex;
-  justify-content: space-between;
-  gap: var(--space-2);
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-2);
 }
 
 .match-title {
-  font-weight: 600;
+  font-weight: 700;
+}
+
+.match-row.rel-same .key {
+  color: var(--same);
 }
 
 .match-reasons {
-  margin: 4px 0;
+  flex-basis: 100%;
+  margin: 2px 0 0;
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  color: var(--ink-3);
+}
+
+.no-key-lock {
+  margin-top: var(--space-2);
 }
 
 /* Key wheel */
 
+.wheel-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 464px;
+  gap: var(--space-3);
+  align-items: start;
+}
+
+@media (max-width: 860px) {
+  .wheel-body {
+    grid-template-columns: 1fr;
+  }
+}
+
 .wheel-view .wheel {
+  margin: 0;
+  display: grid;
+  gap: var(--space-2);
+  justify-items: center;
+}
+
+.wheel-svg {
   display: block;
   width: 100%;
   max-width: 460px;
   height: auto;
-  margin: 0 auto;
 }
 
 .wheel-segment {
@@ -547,15 +830,55 @@ button.grid-row:focus-visible {
   cursor: default;
 }
 
+.wheel-segment:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
 .wheel-label {
-  fill: var(--text);
+  fill: var(--ink-3);
   font-size: 11px;
   font-family: var(--font-mono);
+  font-weight: 500;
   pointer-events: none;
 }
 
-.wheel-zoom {
-  margin-top: var(--space-3);
+.legend {
+  display: flex;
+  gap: var(--space-2) var(--space-3);
+  flex-wrap: wrap;
+  justify-content: center;
+  margin: 0;
+  font-size: 0.75rem;
+  color: var(--ink-3);
+}
+
+.legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.sw {
+  width: 10px;
+  height: 2px;
+  display: inline-block;
+}
+
+.sw.rel-same {
+  background: var(--same);
+}
+
+.sw.rel-step {
+  background: var(--step);
+}
+
+.sw.rel-far {
+  background: var(--far);
+}
+
+.wheel-zoom h3 {
+  margin-top: 0;
 }
 
 /* Set builder */
@@ -565,12 +888,48 @@ button.grid-row:focus-visible {
   margin-bottom: var(--space-3);
 }
 
+.energy-curve-figure {
+  margin: 0 0 var(--space-2);
+}
+
 .energy-curve {
   display: block;
   width: 100%;
   max-width: 480px;
   height: 72px;
-  margin-bottom: var(--space-2);
+}
+
+.energy-axis {
+  stroke: var(--line);
+  stroke-width: 1;
+}
+
+.energy-axis-label {
+  font-size: 9px;
+  fill: var(--ink-3);
+}
+
+.energy-curve-figure figcaption {
+  margin-top: 4px;
+  font-size: 0.75rem;
+  color: var(--ink-3);
+}
+
+.set-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 464px;
+  gap: var(--space-3);
+  align-items: start;
+}
+
+@media (max-width: 860px) {
+  .set-body {
+    grid-template-columns: 1fr;
+  }
+}
+
+.set-aside h3:first-child {
+  margin-top: 0;
 }
 
 .set-list {
@@ -584,21 +943,17 @@ button.grid-row:focus-visible {
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2);
-  padding: var(--space-1) var(--space-2);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  margin-bottom: 4px;
+  padding: var(--space-1) 0;
+  border-bottom: 1px solid var(--line-2);
   cursor: grab;
 }
 
 .set-row-missing {
   cursor: default;
-  border-style: dashed;
 }
 
 .set-row-index {
-  color: var(--text-muted);
-  font-variant-numeric: tabular-nums;
+  color: var(--ink-3);
   width: 2ch;
 }
 
@@ -609,13 +964,17 @@ button.grid-row:focus-visible {
 
 .set-row-actions {
   display: flex;
-  gap: var(--space-1);
+  gap: var(--space-2);
   font-size: 0.8125rem;
 }
 
 .set-transition {
   margin: 2px 0 var(--space-1) var(--space-3);
   font-size: 0.8125rem;
+}
+
+.set-transition.warn {
+  color: var(--warning);
 }
 
 .bridge-pickers {
@@ -634,7 +993,54 @@ button.grid-row:focus-visible {
 
 .route-option {
   padding: var(--space-2) 0;
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid var(--line-2);
+}
+
+.record-group {
+  margin-bottom: var(--space-3);
+  padding-bottom: var(--space-2);
+  border-bottom: 1px solid var(--line-2);
+}
+
+/* Fixed columns so the title (the one field with no natural width) truncates with an ellipsis
+   instead of being clipped by the table-wrap's own scroll with no sign that more is there. */
+.record-group table {
+  table-layout: fixed;
+}
+
+.record-group .col-side {
+  width: 44px;
+}
+
+.record-group .col-position {
+  width: 64px;
+}
+
+.record-group .key {
+  width: 90px;
+}
+
+.record-group td.num {
+  width: 56px;
+}
+
+.pick-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 360px;
+  overflow-y: auto;
+}
+
+.pick-list li {
+  border-bottom: 1px solid var(--line-2);
+}
+
+.pick-list button {
+  display: block;
+  width: 100%;
+  padding: var(--space-1) 0;
+  text-align: left;
 }
 
 .print-only {
@@ -682,5 +1088,75 @@ button.grid-row:focus-visible {
   .print-only {
     display: block !important;
     width: 100%;
+  }
+}
+
+/* Phone: one step smaller on the same scale; touch targets stay at least 44px. */
+@media (max-width: 600px) {
+  body {
+    font-size: 14px;
+  }
+
+  /* Least essential for a quick glance at a record: drop it before the title has to truncate. */
+  .col-rpm {
+    display: none;
+  }
+
+  /* Fixed, narrow columns leave no room for a nowrap header label: let it wrap and clip quietly
+     instead of visually bleeding into the next column. */
+  .record-group th {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  main {
+    padding: var(--space-2) var(--space-2) var(--space-3);
+  }
+
+  h1 {
+    font-size: 12px;
+  }
+
+  .now-title {
+    font-size: 1.75rem;
+  }
+
+  .tabs {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    gap: var(--space-2);
+    margin: 0 calc(var(--space-2) * -1) var(--space-2);
+    padding: 0 var(--space-2) var(--space-1);
+  }
+
+  .notation-picker {
+    margin-left: var(--space-2);
+  }
+
+  .notation-picker,
+  .pitch-picker,
+  .notation-picker + select,
+  .pitch-picker + select {
+    flex: none;
+    white-space: nowrap;
+  }
+
+  .tab {
+    white-space: nowrap;
+  }
+
+  button,
+  .chip,
+  .pill {
+    min-height: 44px;
+  }
+
+  button.link {
+    min-height: auto;
+  }
+
+  .set-row-actions button.link {
+    min-height: 32px;
   }
 }

@@ -5,8 +5,9 @@ and how to get from one track to another, for a digital library, a vinyl crate, 
 browser: nothing is uploaded, no accounts, no tracking.
 
 Status: phase 1 (import, key normalisation, matcher, pitch tip, demo library), phase 2 (library view, next track panel,
-key wheel), phase 3 (set builder, bridge from A to B, set health check, export) and phase 4a (vinyl fields, quick key
-and BPM entry, pitch-fader range, no key lock, the records view) are done.
+key wheel), phase 3 (set builder, bridge from A to B, set health check, export), phase 4a (vinyl fields, quick key
+and BPM entry, pitch-fader range, no key lock, the records view) and phase 4b (the "Signaal" visual look, self-hosted
+fonts, two rounds of polish) are done.
 
 - Imports rekordbox XML, Traktor NML, VirtualDJ XML, CSV, M3U and Discogs collection CSV.
 - A virtualised library view with search and filters, built to stay smooth at 10,000 tracks.

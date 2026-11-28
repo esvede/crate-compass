@@ -7,6 +7,7 @@ import type { PitchRange } from '../core/pitch';
 import type { DjSet, Library } from '../core/types';
 import { loadSets, loadSettings, saveSets, saveSettings } from '../storage/db';
 import { plural, trackLabel, trackMeta } from './format';
+import { Key } from './Key';
 import { KeyWheelView } from './KeyWheelView';
 import { LibraryView } from './LibraryView';
 import { NextTrackPanel } from './NextTrackPanel';
@@ -84,9 +85,11 @@ export function Workspace(props: { library: Library; onReset: () => void; onLibr
   };
 
   // Opening the workspace (for example after "Try the demo library") would otherwise leave focus
-  // on a button that just unmounted, which falls back to the document body.
+  // on a button that just unmounted, which falls back to the document body. The panel is tall, so
+  // without preventScroll the browser's default scroll-into-view shifts the page down and hides
+  // the header the DJ just landed on.
   useEffect(() => {
-    panelRef.current?.focus();
+    panelRef.current?.focus({ preventScroll: true });
   }, []);
 
   // A tab switch triggered by picking a track (library row, wheel zoom list) should carry focus
@@ -318,7 +321,7 @@ function Report(props: { library: Library; notation: KeyNotation; formatName: st
               <tr key={t.id}>
                 <td>{t.title}</td>
                 <td>{t.artist}</td>
-                <td class="key">{t.key ? formatKey(t.key, notation) : ''}</td>
+                <td class="key">{t.key ? <Key keyCode={t.key} label={formatKey(t.key, notation)} /> : ''}</td>
                 <td class="num">{t.bpm ?? ''}</td>
                 <td class="num">{t.energy ?? ''}</td>
                 <td>{t.genre ?? ''}</td>

@@ -4,6 +4,7 @@ import { formatKey } from '../core/keys';
 import type { KeyNotation } from '../core/keys';
 import { ALL_KEYS, bestConnections, buildWheelData, connectionPath, keyId, keyPoint, segmentPath } from '../core/wheel';
 import type { KeyConnection } from '../core/wheel';
+import { SAFE_SCORE } from '../core/matcher';
 import type { KeyCode, Library, Track } from '../core/types';
 import { plural } from './format';
 
@@ -55,8 +56,10 @@ export function KeyWheelView(props: {
           ? `Best connections from ${trackLabel(selectedTrack)}, thin lines on top of the library view.`
           : 'Arc thickness shows how many tracks connect two keys. Click a segment to see its tracks.'}
       </p>
+      <div class="wheel-body">
+      <figure class="wheel">
       <svg
-        class="wheel"
+        class="wheel-svg"
         viewBox="0 0 420 420"
         role="img"
         aria-label="Key wheel: arc thickness shows how many tracks connect two keys"
@@ -67,7 +70,7 @@ export function KeyWheelView(props: {
               key={`${keyId(c.a)}-${keyId(c.b)}`}
               d={connectionPath(c.a, c.b, LAYOUT)}
               fill="none"
-              stroke="var(--border)"
+              stroke="var(--line)"
               stroke-width={baseStrokeWidth(c.weight, maxWeight)}
               opacity={baseOpacity(c.weight, maxWeight)}
             />
@@ -80,7 +83,7 @@ export function KeyWheelView(props: {
                 key={keyId(h.key)}
                 d={connectionPath(selectedTrack.key as KeyCode, h.key, LAYOUT)}
                 fill="none"
-                stroke="var(--accent)"
+                stroke={h.relation.score >= SAFE_SCORE ? 'var(--accent)' : 'var(--ink)'}
                 stroke-width={1.75}
                 opacity={0.4 + 0.5 * h.relation.score}
               />
@@ -98,9 +101,9 @@ export function KeyWheelView(props: {
                 key={keyId(key)}
                 d={segmentPath(key, LAYOUT, RING_WIDTH)}
                 class={count > 0 ? 'wheel-segment' : 'wheel-segment empty'}
-                fill={count > 0 ? 'var(--accent)' : 'var(--surface)'}
-                opacity={count > 0 ? 0.15 + 0.65 * (count / maxCount) : 1}
-                stroke={isSelected || isZoomed ? 'var(--focus)' : 'var(--border)'}
+                fill={isSelected ? 'var(--accent)' : count > 0 ? 'var(--far)' : 'var(--bg-3)'}
+                opacity={isSelected ? 0.85 : count > 0 ? 0.2 + 0.6 * (count / maxCount) : 1}
+                stroke={isSelected || isZoomed ? 'var(--focus)' : 'var(--line)'}
                 stroke-width={isSelected || isZoomed ? 2.5 : 1}
                 onClick={count > 0 ? toggle : undefined}
                 onKeyDown={
@@ -130,24 +133,41 @@ export function KeyWheelView(props: {
           })}
         </g>
       </svg>
-      {zoomedKey && (
-        <div class="wheel-zoom">
-          <h3>
-            {formatKey(ALL_KEYS.find((k) => keyId(k) === zoomedKey) as KeyCode, notation)} ({zoomedTracks.length}{' '}
-            {plural(zoomedTracks.length, 'track')})
-          </h3>
-          <ul class="pick-list">
-            {zoomedTracks.slice(0, 300).map((t) => (
-              <li key={t.id}>
-                <button type="button" class="link" onClick={() => props.onSelect(t.id)}>
-                  {trackLabel(t)}
-                </button>
-              </li>
-            ))}
-          </ul>
-          {zoomedTracks.length > 300 && <p class="muted">Showing the first 300 of {zoomedTracks.length}.</p>}
-        </div>
-      )}
+      <figcaption class="legend">
+        <span class="legend-item">
+          <i class="sw rel-same" /> same key
+        </span>
+        <span class="legend-item">
+          <i class="sw rel-step" /> one step
+        </span>
+        <span class="legend-item">
+          <i class="sw rel-far" /> other keys, fill is how many tracks
+        </span>
+      </figcaption>
+      </figure>
+      <aside class="wheel-aside">
+        {zoomedKey ? (
+          <div class="wheel-zoom">
+            <h3>
+              {formatKey(ALL_KEYS.find((k) => keyId(k) === zoomedKey) as KeyCode, notation)} ({zoomedTracks.length}{' '}
+              {plural(zoomedTracks.length, 'track')})
+            </h3>
+            <ul class="pick-list">
+              {zoomedTracks.slice(0, 300).map((t) => (
+                <li key={t.id}>
+                  <button type="button" class="link" onClick={() => props.onSelect(t.id)}>
+                    {trackLabel(t)}
+                  </button>
+                </li>
+              ))}
+            </ul>
+            {zoomedTracks.length > 300 && <p class="muted">Showing the first 300 of {zoomedTracks.length}.</p>}
+          </div>
+        ) : (
+          <p class="muted">Click a segment to see the tracks in that key.</p>
+        )}
+      </aside>
+      </div>
     </section>
   );
 }

@@ -2,6 +2,40 @@
 
 All notable changes to Crate Compass, grouped by the phase that built them.
 
+## Phase 4b - the Signaal look
+
+- The whole app restyled to the "Signaal" direction: black, white and one signal green for "this
+  fits"; no cards or per-key tints, hierarchy carried by line, size and weight; the current track at
+  the one focal size, everything else small.
+- Archivo (text) and Geist Mono (BPM, key, energy, rank, every other number, with tabular figures)
+  as self-hosted woff2 files under `public/fonts`, both SIL Open Font License, fetched from Google
+  Fonts' and Vercel's own serving infrastructure.
+- A key glyph next to every key label (a ring, a tick at the key's position, a filled centre dot for
+  a minor key): colour is never the only way to tell two keys apart.
+- The key wheel no longer fills most of its ring in accent green just because a key holds tracks:
+  library-wide weight is neutral grey, green is reserved for the selected track's own key and its
+  safe connections.
+- Pill buttons and chips follow one formula throughout (icon concentric with the round end, gap and
+  edge measured from the type size); the one solid call to action in a suggestion list is a square
+  ink block, never a pill.
+- A 448 to 480px side column next to the suggestion list, the key wheel's track list and the set
+  builder's bridge, health check and export tools, full width otherwise (no more a 960px cap on
+  `main`).
+- The energy curve in the set builder gained a 1-to-10 axis with labels and a caption, instead of an
+  unlabelled line.
+- Two rounds of polish, each measured on screen at 1920, 1366 and 390px in both themes: a shared CSS
+  class collision that broke the set builder's health check list onto one word per line; the next
+  track panel's own filters sat below up to 100 suggestions on a phone instead of above them; the
+  page quietly scrolled its own header off screen on open; the tab bar wrapped the key-notation and
+  pitch-range pickers onto new lines instead of scrolling sideways; the Records table truncates a
+  long title with an ellipsis instead of clipping it with no sign more is there.
+- Contrast measured against the actual colour tokens in both themes and fixed where it fell short of
+  WCAG AA: a tertiary text colour used for table headers, inactive tabs and axis labels, and the
+  light-theme accent green used as text, both raised slightly; input, select and the drop-zone
+  border strengthened from a decorative hairline to the full ink tone, so a control's own edge is
+  visible at the 3:1 non-text floor.
+- `docs/screenshots` and the README images replaced with the new look.
+
 ## Fix round 3.3
 
 - One tempo rule for one step, shared by the matcher and the bridge search: a step is only offered when the pitch the

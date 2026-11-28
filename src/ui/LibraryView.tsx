@@ -5,6 +5,7 @@ import type { KeyNotation } from '../core/keys';
 import { ALL_KEYS, keyId } from '../core/wheel';
 import type { Library, Track, TrackFlag } from '../core/types';
 import { plural } from './format';
+import { Key } from './Key';
 import { EMPTY_FILTERS, filterTracks, isDefaultFilters } from './libraryFilters';
 import type { LibraryFilters } from './libraryFilters';
 import { VirtualList } from './VirtualList';
@@ -205,7 +206,7 @@ export function LibraryView(props: {
                 <div class="ellipsis col-title">{t.title}</div>
                 <div class="ellipsis muted col-artist">{t.artist}</div>
                 <div class="num col-bpm">{t.bpm ?? ''}</div>
-                <div class="key col-key">{t.key ? formatKey(t.key, notation) : ''}</div>
+                <div class="col-key">{t.key ? <Key keyCode={t.key} label={formatKey(t.key, notation)} /> : ''}</div>
                 <div class="num col-energy">{t.energy ?? ''}</div>
                 <div class="ellipsis muted col-genre">{t.genre ?? ''}</div>
                 <div class="num col-rating">{t.rating ?? ''}</div>

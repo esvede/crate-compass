@@ -75,9 +75,12 @@ function EnergyCurve(props: { points: EnergyPoint[] }): JSX.Element | null {
   const known = props.points.filter((p) => p.energy !== null).length;
   if (known < 2) return null;
   const height = 72;
-  const width = Math.max(200, (props.points.length - 1) * 40);
-  const stepX = width / Math.max(1, props.points.length - 1);
-  const y = (energy: number): number => height - 10 - ((energy - 1) / 9) * (height - 20);
+  const marginLeft = 18;
+  const marginY = 6;
+  const width = marginLeft + Math.max(200, (props.points.length - 1) * 40);
+  const plotWidth = width - marginLeft;
+  const stepX = plotWidth / Math.max(1, props.points.length - 1);
+  const y = (energy: number): number => height - marginY - ((energy - 1) / 9) * (height - marginY * 2);
 
   const segments: string[] = [];
   let current: string[] = [];
@@ -86,20 +89,32 @@ function EnergyCurve(props: { points: EnergyPoint[] }): JSX.Element | null {
       if (current.length > 1) segments.push(current.join(' '));
       current = [];
     } else {
-      current.push(`${i * stepX},${y(p.energy)}`);
+      current.push(`${marginLeft + i * stepX},${y(p.energy)}`);
     }
   });
   if (current.length > 1) segments.push(current.join(' '));
 
   return (
-    <svg class="energy-curve" viewBox={`0 0 ${width} ${height}`} role="img" aria-label="Energy over the set, in order">
-      {segments.map((seg, i) => (
-        <polyline key={i} points={seg} fill="none" stroke="var(--accent)" stroke-width={2} />
-      ))}
-      {props.points.map(
-        (p, i) => p.energy !== null && <circle key={p.trackId} cx={i * stepX} cy={y(p.energy)} r={3} fill="var(--accent)" />,
-      )}
-    </svg>
+    <figure class="energy-curve-figure">
+      <svg class="energy-curve" viewBox={`0 0 ${width} ${height}`} role="img" aria-label="Energy over the set, in order, on a scale from 1 to 10">
+        <line class="energy-axis" x1={marginLeft} y1={y(10)} x2={width} y2={y(10)} />
+        <line class="energy-axis" x1={marginLeft} y1={y(1)} x2={width} y2={y(1)} />
+        <text class="energy-axis-label num" x={marginLeft - 4} y={y(10)} text-anchor="end" dominant-baseline="middle">
+          10
+        </text>
+        <text class="energy-axis-label num" x={marginLeft - 4} y={y(1)} text-anchor="end" dominant-baseline="middle">
+          1
+        </text>
+        {segments.map((seg, i) => (
+          <polyline key={i} points={seg} fill="none" stroke="var(--accent)" stroke-width={2} />
+        ))}
+        {props.points.map(
+          (p, i) =>
+            p.energy !== null && <circle key={p.trackId} cx={marginLeft + i * stepX} cy={y(p.energy)} r={3} fill="var(--accent)" />,
+        )}
+      </svg>
+      <figcaption class="muted">Energy, 1 to 10, left to right across the set.</figcaption>
+    </figure>
   );
 }
 
@@ -266,6 +281,8 @@ export function SetBuilderView(props: {
 
       <TrackSearch label="Add a track" library={library} onPick={(id) => update((s) => addTrack(s, id))} />
 
+      <div class="set-body">
+      <div class="set-main">
       {items.length === 0 ? (
         <p class="muted">Add tracks above to start building a set.</p>
       ) : (
@@ -369,35 +386,39 @@ export function SetBuilderView(props: {
           </button>
         </>
       )}
+      </div>
 
-      <h3>Bridge from A to B</h3>
-      <BridgeTool
-        library={library}
-        notation={notation}
-        pitchRange={pitchRange}
-        onUseRoute={(ids) => {
-          if (items.length > 0 && !window.confirm('Replace the current set with this route? This cannot be undone.')) return;
-          update((s) => ({ ...s, items: ids.map((id) => ({ trackId: id })) }));
-        }}
-      />
+      <aside class="set-aside">
+        <h3>Bridge from A to B</h3>
+        <BridgeTool
+          library={library}
+          notation={notation}
+          pitchRange={pitchRange}
+          onUseRoute={(ids) => {
+            if (items.length > 0 && !window.confirm('Replace the current set with this route? This cannot be undone.')) return;
+            update((s) => ({ ...s, items: ids.map((id) => ({ trackId: id })) }));
+          }}
+        />
 
-      <h3>Health check</h3>
-      <HealthPanel issues={health} />
+        <h3>Health check</h3>
+        <HealthPanel issues={health} />
 
-      <h3>Export</h3>
-      <div class="actions">
-        <button type="button" disabled={tracks.length === 0} onClick={exportXml}>
-          Export rekordbox XML
-        </button>
-        <button type="button" disabled={tracks.length === 0} onClick={exportM3u}>
-          Export M3U8
-        </button>
-        <button type="button" disabled={tracks.length === 0} onClick={exportCsvFile}>
-          Export CSV
-        </button>
-        <button type="button" disabled={tracks.length === 0} onClick={() => window.print()}>
-          Print set list
-        </button>
+        <h3>Export</h3>
+        <div class="actions">
+          <button type="button" disabled={tracks.length === 0} onClick={exportXml}>
+            Export rekordbox XML
+          </button>
+          <button type="button" disabled={tracks.length === 0} onClick={exportM3u}>
+            Export M3U8
+          </button>
+          <button type="button" disabled={tracks.length === 0} onClick={exportCsvFile}>
+            Export CSV
+          </button>
+          <button type="button" disabled={tracks.length === 0} onClick={() => window.print()}>
+            Print set list
+          </button>
+        </div>
+      </aside>
       </div>
     </section>
   );
