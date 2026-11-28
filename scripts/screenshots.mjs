@@ -17,5 +17,27 @@ for (const scheme of ['dark', 'light']) {
     await page.close();
   }
 }
+
+// Phase 2: library view, next track panel and the key wheel, at 1920, 1366 and 390, both themes.
+for (const scheme of ['dark', 'light']) {
+  for (const [width, height] of [[1920, 1080], [1366, 900], [390, 844]]) {
+    const page = await browser.newPage({ viewport: { width, height }, colorScheme: scheme, deviceScaleFactor: 2 });
+    await page.goto('http://localhost:4174/');
+    await page.getByRole('button', { name: 'Try the demo library' }).click();
+    await page.getByRole('heading', { name: 'Demo library' }).waitFor();
+
+    await page.getByRole('tab', { name: 'Library' }).click();
+    await page.screenshot({ path: `docs/screenshots/phase2-library-${width}-${scheme}.png` });
+
+    await page.locator('.grid-row.selectable').first().click();
+    await page.screenshot({ path: `docs/screenshots/phase2-next-track-${width}-${scheme}.png` });
+
+    await page.getByRole('tab', { name: 'Key wheel' }).click();
+    await page.screenshot({ path: `docs/screenshots/phase2-wheel-${width}-${scheme}.png` });
+
+    await page.close();
+  }
+}
+
 await browser.close();
 await new Promise((resolve) => server.httpServer.close(resolve));

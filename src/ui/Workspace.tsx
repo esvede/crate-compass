@@ -1,0 +1,208 @@
+import { useState } from 'preact/hooks';
+import type { JSX } from 'preact';
+import { formatKey, KEY_NOTATION_LABELS } from '../core/keys';
+import type { KeyNotation } from '../core/keys';
+import type { Library } from '../core/types';
+import { plural } from './format';
+import { KeyWheelView } from './KeyWheelView';
+import { LibraryView } from './LibraryView';
+import { NextTrackPanel } from './NextTrackPanel';
+
+const FORMAT_NAMES: Record<Library['report']['format'], string> = {
+  'rekordbox-xml': 'rekordbox XML',
+  'traktor-nml': 'Traktor NML',
+  'virtualdj-xml': 'VirtualDJ database XML',
+  csv: 'CSV',
+  'discogs-csv': 'Discogs collection CSV',
+  m3u: 'M3U playlist',
+  demo: 'Demo library',
+};
+
+type Tab = 'report' | 'library' | 'next' | 'wheel';
+
+const TABS: { id: Tab; label: string }[] = [
+  { id: 'report', label: 'Report' },
+  { id: 'library', label: 'Library' },
+  { id: 'next', label: 'Next track' },
+  { id: 'wheel', label: 'Key wheel' },
+];
+
+export function Workspace(props: { library: Library; onReset: () => void }): JSX.Element {
+  const { library } = props;
+  const [tab, setTab] = useState<Tab>('report');
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [notation, setNotation] = useState<KeyNotation>('number-letter');
+
+  return (
+    <div class="workspace">
+      <nav class="tabs" role="tablist" aria-label="View">
+        {TABS.map((t) => (
+          <button
+            key={t.id}
+            type="button"
+            role="tab"
+            aria-selected={tab === t.id}
+            class={tab === t.id ? 'tab active' : 'tab'}
+            onClick={() => setTab(t.id)}
+          >
+            {t.label}
+          </button>
+        ))}
+        <label class="muted notation-picker" for="notation">
+          Key notation
+        </label>
+        <select id="notation" value={notation} onChange={(e) => setNotation(e.currentTarget.value as KeyNotation)}>
+          {(Object.keys(KEY_NOTATION_LABELS) as KeyNotation[]).map((n) => (
+            <option key={n} value={n}>
+              {KEY_NOTATION_LABELS[n]}
+            </option>
+          ))}
+        </select>
+      </nav>
+      {tab === 'report' && <Report library={library} notation={notation} formatName={FORMAT_NAMES[library.report.format]} onReset={props.onReset} />}
+      {tab === 'library' && (
+        <LibraryView
+          library={library}
+          notation={notation}
+          selectedId={selectedId}
+          onSelect={(id) => {
+            setSelectedId(id);
+            setTab('next');
+          }}
+        />
+      )}
+      {tab === 'next' && (
+        <NextTrackPanel
+          library={library}
+          notation={notation}
+          selectedId={selectedId}
+          onSelect={setSelectedId}
+          onClear={() => setSelectedId(null)}
+        />
+      )}
+      {tab === 'wheel' && <KeyWheelView library={library} notation={notation} selectedId={selectedId} onSelect={setSelectedId} />}
+    </div>
+  );
+}
+
+function Stat(props: { label: string; value: number; warn?: boolean }): JSX.Element {
+  return (
+    <div class={props.warn && props.value > 0 ? 'stat warn' : 'stat'}>
+      <dt>{props.label}</dt>
+      <dd>{props.value.toLocaleString('en')}</dd>
+    </div>
+  );
+}
+
+function Report(props: { library: Library; notation: KeyNotation; formatName: string; onReset: () => void }): JSX.Element {
+  const { library, notation } = props;
+  const { report } = library;
+  const byId = new Map(library.tracks.map((t) => [t.id, t]));
+  const name = (id: string): string => {
+    const t = byId.get(id);
+    return t ? `${t.artist === '' ? '' : `${t.artist}: `}${t.title}${t.bpm === undefined ? '' : ` (${t.bpm} BPM)`}` : id;
+  };
+  if (library.tracks.length === 0) {
+    return (
+      <section>
+        <h2>{library.name}</h2>
+        <p class="muted">Import report: {props.formatName}</p>
+        <p>No tracks found in this file.</p>
+        {report.unreadableRows.length > 0 && (
+          <p class="muted">
+            {report.unreadableRows.length} unreadable {plural(report.unreadableRows.length, 'row')}: the file may be the
+            wrong export, or every row is missing a title.
+          </p>
+        )}
+        <button type="button" onClick={props.onReset}>
+          Import another file
+        </button>
+      </section>
+    );
+  }
+  return (
+    <section>
+      <h2>{library.name}</h2>
+      <p class="muted">Import report: {props.formatName}</p>
+      <dl class="stats">
+        <Stat label="Tracks" value={report.total} />
+        <Stat label="Without key" value={report.withoutKey} warn />
+        <Stat label="Without BPM" value={report.withoutBpm} warn />
+        <Stat label="Likely half or double BPM" value={report.likelyHalfBpm.length + report.likelyDoubleBpm.length} warn />
+        <Stat label="Duplicates" value={report.duplicates.length} warn />
+        <Stat label="Unreadable rows" value={report.unreadableRows.length} warn />
+      </dl>
+
+      {report.unreadableKeys > 0 && (
+        <p class="muted">
+          {report.unreadableKeys} {plural(report.unreadableKeys, 'track')} {plural(report.unreadableKeys, 'has', 'have')}{' '}
+          a key we could not read.
+        </p>
+      )}
+      {report.ambiguousKeys > 0 && (
+        <p class="muted">
+          {report.ambiguousKeys} {plural(report.ambiguousKeys, 'track')} {plural(report.ambiguousKeys, 'has', 'have')} a
+          key written as a bare letter in an all caps column: it could be major or minor, so we guessed major.
+        </p>
+      )}
+      {report.likelyHalfBpm.length > 0 && (
+        <details>
+          <summary>Likely half BPM: the real tempo is probably double</summary>
+          <ul>{report.likelyHalfBpm.map((id) => <li key={id}>{name(id)}</li>)}</ul>
+        </details>
+      )}
+      {report.likelyDoubleBpm.length > 0 && (
+        <details>
+          <summary>Likely double BPM: the real tempo is probably half</summary>
+          <ul>{report.likelyDoubleBpm.map((id) => <li key={id}>{name(id)}</li>)}</ul>
+        </details>
+      )}
+      {report.duplicates.length > 0 && (
+        <details>
+          <summary>Duplicates</summary>
+          <ul>{report.duplicates.map((ids) => <li key={ids[0]}>{name(ids[0] as string)}, {ids.length} times</li>)}</ul>
+        </details>
+      )}
+      {report.unreadableRows.length > 0 && (
+        <details>
+          <summary>Unreadable rows</summary>
+          <ul>{report.unreadableRows.map((row) => <li key={row.row}>Row {row.row}: {row.reason}</li>)}</ul>
+        </details>
+      )}
+
+      <h2>First tracks</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Title</th>
+              <th>Artist</th>
+              <th>Key</th>
+              <th class="num">BPM</th>
+              <th class="num">Energy</th>
+              <th>Genre</th>
+            </tr>
+          </thead>
+          <tbody>
+            {library.tracks.slice(0, 25).map((t) => (
+              <tr key={t.id}>
+                <td>{t.title}</td>
+                <td>{t.artist}</td>
+                <td class="key">{t.key ? formatKey(t.key, notation) : ''}</td>
+                <td class="num">{t.bpm ?? ''}</td>
+                <td class="num">{t.energy ?? ''}</td>
+                <td>{t.genre ?? ''}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p class="muted">
+        Showing {Math.min(25, library.tracks.length)} of {library.tracks.length.toLocaleString('en')}. See the full library in the Library tab.
+      </p>
+      <button type="button" onClick={props.onReset}>
+        Import another file
+      </button>
+    </section>
+  );
+}

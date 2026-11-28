@@ -1,21 +1,11 @@
-import { useRef, useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import type { JSX } from 'preact';
-import { formatKey, KEY_NOTATION_LABELS } from '../core/keys';
-import type { KeyNotation } from '../core/keys';
-import type { Library } from '../core/types';
-import { generateDemoLibrary } from '../demo/generate';
-import { buildLibrary, CSV_FIELDS, decodeFile, ImportError, importCsv, prepareImport } from '../import';
+import { CSV_FIELDS, ImportError } from '../import';
 import type { CsvField, CsvMapping, CsvTable } from '../import';
-
-const FORMAT_NAMES: Record<Library['report']['format'], string> = {
-  'rekordbox-xml': 'rekordbox XML',
-  'traktor-nml': 'Traktor NML',
-  'virtualdj-xml': 'VirtualDJ database XML',
-  csv: 'CSV',
-  'discogs-csv': 'Discogs collection CSV',
-  m3u: 'M3U playlist',
-  demo: 'Demo library',
-};
+import type { WorkerRequest, WorkerResponse } from '../import/worker';
+import type { Library } from '../core/types';
+import { plural } from './format';
+import { Workspace } from './Workspace';
 
 const FIELD_NAMES: Record<CsvField, string> = {
   title: 'Title',
@@ -31,30 +21,87 @@ const FIELD_NAMES: Record<CsvField, string> = {
   year: 'Year',
 };
 
+/** A demo library bigger than the default, for performance testing and screenshots. Not shown in the UI. */
+function demoCountFromUrl(): number {
+  const n = Number(new URLSearchParams(location.search).get('demoCount'));
+  return Number.isFinite(n) && n > 0 ? n : 300;
+}
+
 type View =
   | { step: 'start' }
+  | { step: 'importing'; stage: string }
   | { step: 'csv'; name: string; table: CsvTable; mapping: CsvMapping }
   | { step: 'done'; library: Library };
+
+function useImportWorker(): (request: WorkerRequest, onProgress: (stage: string) => void) => Promise<WorkerResponse> {
+  const workerRef = useRef<Worker | null>(null);
+  useEffect(() => () => workerRef.current?.terminate(), []);
+
+  return (request, onProgress) => {
+    if (!workerRef.current) workerRef.current = new Worker(new URL('../import/worker.ts', import.meta.url), { type: 'module' });
+    const worker = workerRef.current;
+    return new Promise<WorkerResponse>((resolve) => {
+      const handleMessage = (event: MessageEvent<WorkerResponse>): void => {
+        if (event.data.type === 'progress') {
+          onProgress(event.data.stage);
+          return;
+        }
+        worker.removeEventListener('message', handleMessage);
+        resolve(event.data);
+      };
+      worker.addEventListener('message', handleMessage);
+      worker.postMessage(request, request.type === 'import' ? [request.bytes] : []);
+    });
+  };
+}
 
 export function App(): JSX.Element {
   const [view, setView] = useState<View>({ step: 'start' });
   const [error, setError] = useState<string | null>(null);
+  const runWorker = useImportWorker();
 
-  const fail = (e: unknown): void => {
-    setError(e instanceof ImportError ? e.message : 'Something went wrong while reading this file.');
-    if (!(e instanceof ImportError)) console.error(e);
+  const setStage = (stage: string): void => setView((v) => (v.step === 'importing' ? { step: 'importing', stage } : v));
+
+  const handleResponse = (response: WorkerResponse): void => {
+    if (response.type === 'error') {
+      setError(response.message);
+      setView({ step: 'start' });
+      return;
+    }
+    if (response.type === 'csv') {
+      setView({ step: 'csv', name: response.name, table: response.table, mapping: response.mapping });
+      return;
+    }
+    if (response.type === 'library') setView({ step: 'done', library: response.library });
   };
 
   const openFile = async (file: File): Promise<void> => {
     setError(null);
+    setView({ step: 'importing', stage: 'Reading the file' });
+    const name = file.name.replace(/\.[^.]+$/, '');
     try {
-      const name = file.name.replace(/\.[^.]+$/, '');
-      const prepared = prepareImport(decodeFile(new Uint8Array(await file.arrayBuffer())));
-      if (prepared.kind === 'csv') setView({ step: 'csv', name, table: prepared.table, mapping: prepared.mapping });
-      else setView({ step: 'done', library: buildLibrary(prepared.parsed, { name }) });
+      const bytes = await file.arrayBuffer();
+      const response = await runWorker({ type: 'import', name, bytes }, setStage);
+      handleResponse(response);
     } catch (e) {
-      fail(e);
+      setError(e instanceof ImportError ? e.message : 'Something went wrong while reading this file.');
+      if (!(e instanceof ImportError)) console.error(e);
+      setView({ step: 'start' });
     }
+  };
+
+  const openDemo = async (): Promise<void> => {
+    setError(null);
+    setView({ step: 'importing', stage: 'Building the demo library' });
+    const response = await runWorker({ type: 'demo', count: demoCountFromUrl() }, setStage);
+    handleResponse(response);
+  };
+
+  const confirmCsv = async (table: CsvTable, mapping: CsvMapping, name: string): Promise<void> => {
+    setError(null);
+    setView({ step: 'importing', stage: 'Importing tracks' });
+    const response = await runWorker({ type: 'import-csv', name, table, mapping }, setStage);
+    handleResponse(response);
   };
 
   const reset = (): void => {
@@ -65,26 +112,18 @@ export function App(): JSX.Element {
   return (
     <main>
       <h1>Crate Compass</h1>
-      {view.step === 'start' && (
-        <Start onFile={openFile} onDemo={() => setView({ step: 'done', library: generateDemoLibrary() })} />
-      )}
+      {view.step === 'start' && <Start onFile={openFile} onDemo={openDemo} />}
+      {view.step === 'importing' && <Importing stage={view.stage} />}
       {view.step === 'csv' && (
         <CsvConfirm
           table={view.table}
           mapping={view.mapping}
           onChange={(mapping) => setView({ ...view, mapping })}
           onCancel={reset}
-          onConfirm={() => {
-            try {
-              setError(null);
-              setView({ step: 'done', library: buildLibrary(importCsv(view.table, view.mapping), { name: view.name }) });
-            } catch (e) {
-              fail(e);
-            }
-          }}
+          onConfirm={() => void confirmCsv(view.table, view.mapping, view.name)}
         />
       )}
-      {view.step === 'done' && <Report library={view.library} onReset={reset} />}
+      {view.step === 'done' && <Workspace library={view.library} onReset={reset} />}
       {error && (
         <p class="error" role="alert">
           {error}
@@ -92,6 +131,15 @@ export function App(): JSX.Element {
       )}
       <footer class="muted">Your library stays in this browser. Nothing is uploaded.</footer>
     </main>
+  );
+}
+
+function Importing(props: { stage: string }): JSX.Element {
+  return (
+    <section class="importing" aria-live="polite">
+      <div class="spinner" aria-hidden="true" />
+      <p>{props.stage || 'Importing...'}</p>
+    </section>
   );
 }
 
@@ -149,6 +197,17 @@ function CsvConfirm(props: {
   onCancel: () => void;
 }): JSX.Element {
   const { table, mapping } = props;
+  if (table.rows.length === 0) {
+    return (
+      <section>
+        <h2>No tracks found</h2>
+        <p class="muted">This file has a header row but no tracks under it. Check the export and try again.</p>
+        <button type="button" onClick={props.onCancel}>
+          Back
+        </button>
+      </section>
+    );
+  }
   return (
     <section>
       <h2>Check the columns</h2>
@@ -195,122 +254,17 @@ function CsvConfirm(props: {
           </tbody>
         </table>
       </div>
-      <p class="muted">First {Math.min(5, table.rows.length)} of {table.rows.length} rows.</p>
+      <p class="muted">
+        First {Math.min(5, table.rows.length)} of {table.rows.length} {plural(table.rows.length, 'row')}.
+      </p>
       <div class="actions">
         <button class="primary" type="button" onClick={props.onConfirm}>
-          Import {table.rows.length} rows
+          Import {table.rows.length} {plural(table.rows.length, 'row')}
         </button>
         <button type="button" onClick={props.onCancel}>
           Cancel
         </button>
       </div>
-    </section>
-  );
-}
-
-function Stat(props: { label: string; value: number; warn?: boolean }): JSX.Element {
-  return (
-    <div class={props.warn && props.value > 0 ? 'stat warn' : 'stat'}>
-      <dt>{props.label}</dt>
-      <dd>{props.value.toLocaleString('en')}</dd>
-    </div>
-  );
-}
-
-function Report(props: { library: Library; onReset: () => void }): JSX.Element {
-  const { library } = props;
-  const { report } = library;
-  const [notation, setNotation] = useState<KeyNotation>('number-letter');
-  const byId = new Map(library.tracks.map((t) => [t.id, t]));
-  const name = (id: string): string => {
-    const t = byId.get(id);
-    return t ? `${t.artist === '' ? '' : `${t.artist}: `}${t.title}${t.bpm === undefined ? '' : ` (${t.bpm} BPM)`}` : id;
-  };
-  return (
-    <section>
-      <h2>{library.name}</h2>
-      <p class="muted">Import report: {FORMAT_NAMES[report.format]}</p>
-      <dl class="stats">
-        <Stat label="Tracks" value={report.total} />
-        <Stat label="Without key" value={report.withoutKey} warn />
-        <Stat label="Without BPM" value={report.withoutBpm} warn />
-        <Stat label="Likely half or double BPM" value={report.likelyHalfBpm.length + report.likelyDoubleBpm.length} warn />
-        <Stat label="Duplicates" value={report.duplicates.length} warn />
-        <Stat label="Unreadable rows" value={report.unreadableRows.length} warn />
-      </dl>
-
-      {report.unreadableKeys > 0 && <p class="muted">{report.unreadableKeys} tracks have a key we could not read.</p>}
-      {report.likelyHalfBpm.length > 0 && (
-        <details>
-          <summary>Likely half BPM: the real tempo is probably double</summary>
-          <ul>{report.likelyHalfBpm.map((id) => <li key={id}>{name(id)}</li>)}</ul>
-        </details>
-      )}
-      {report.likelyDoubleBpm.length > 0 && (
-        <details>
-          <summary>Likely double BPM: the real tempo is probably half</summary>
-          <ul>{report.likelyDoubleBpm.map((id) => <li key={id}>{name(id)}</li>)}</ul>
-        </details>
-      )}
-      {report.duplicates.length > 0 && (
-        <details>
-          <summary>Duplicates</summary>
-          <ul>{report.duplicates.map((ids) => <li key={ids[0]}>{name(ids[0] as string)}, {ids.length} times</li>)}</ul>
-        </details>
-      )}
-      {report.unreadableRows.length > 0 && (
-        <details>
-          <summary>Unreadable rows</summary>
-          <ul>{report.unreadableRows.map((row) => <li key={row.row}>Row {row.row}: {row.reason}</li>)}</ul>
-        </details>
-      )}
-
-      <h2>First tracks</h2>
-      <div class="actions">
-        <label class="muted" for="notation">
-          Key notation
-        </label>
-        <select id="notation" value={notation} onChange={(e) => setNotation(e.currentTarget.value as KeyNotation)}>
-          {(Object.keys(KEY_NOTATION_LABELS) as KeyNotation[]).map((n) => (
-            <option key={n} value={n}>
-              {KEY_NOTATION_LABELS[n]}
-            </option>
-          ))}
-        </select>
-      </div>
-      <p />
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th>Title</th>
-              <th>Artist</th>
-              <th>Key</th>
-              <th class="num">BPM</th>
-              <th class="num">Energy</th>
-              <th>Genre</th>
-            </tr>
-          </thead>
-          <tbody>
-            {library.tracks.slice(0, 25).map((t) => (
-              <tr key={t.id}>
-                <td>{t.title}</td>
-                <td>{t.artist}</td>
-                <td class="key">{t.key ? formatKey(t.key, notation) : ''}</td>
-                <td class="num">{t.bpm ?? ''}</td>
-                <td class="num">{t.energy ?? ''}</td>
-                <td>{t.genre ?? ''}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      <p class="muted">
-        Showing {Math.min(25, library.tracks.length)} of {library.tracks.length.toLocaleString('en')}. The full library view is next.
-      </p>
-      <button type="button" onClick={props.onReset}>
-        Import another file
-      </button>
     </section>
   );
 }
