@@ -795,6 +795,14 @@ export function DigView(props: {
 function PitchField(props: { value: number; range: number; onChange: (pitch: number) => void }): JSX.Element {
   const [draft, setDraft] = useState<string | null>(null);
   const apply = (n: number): void => props.onChange(clampPitch(n, props.range));
+  // When the pitch that counts is no longer the number in the field (a narrower fader clamped it, a
+  // Reset zeroed it, or a typed number ran past the fader), the field shows the pitch that counts.
+  // A half-typed "-" or "4," reads as nothing yet, or as the pitch already applied, and stays.
+  useEffect(() => {
+    if (draft === null) return;
+    const typed = readPitchOnLeave(draft);
+    if (typed !== null && typed !== props.value) setDraft(null);
+  }, [props.value, props.range]);
   const settle = (text: string): void => {
     const n = readPitchOnLeave(text);
     if (n !== null) apply(n);
