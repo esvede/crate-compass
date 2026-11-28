@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<DJ_PLAYLISTS Version="1.0.0">
+  <PRODUCT Name="rekordbox" Version="6.7.4" Company="AlphaTheta"/>
+  <COLLECTION Entries="8">
+    <TRACK TrackID="1" Name="Glass Harbour" Artist="Velmora Kast" Album="Tidewater Notes" Genre="Deep House" Kind="MP3 File" TotalTime="372" Year="2021" AverageBpm="122.00" Rating="204" Label="Quiet Pylon" Location="file://localhost/Users/demo/Music/Velmora%20Kast%20-%20Glass%20Harbour.mp3" Tonality="Am">
+      <TEMPO Inizio="0.120" Bpm="122.00" Metro="4/4" Battito="1"/>
+    </TRACK>
+    <TRACK TrackID="2" Name="Paper Lanterns &amp; Rain" Artist="Odrin Vale" Album="" Genre="Techno" TotalTime="415" AverageBpm="132,50" Rating="0" Location="file://localhost/Users/demo/Music/a&gt;b.mp3" Tonality="8A"/>
+    <TRACK TrackID="3" Name="Slow Orbit" Artist="Tessa Quill" Genre="Downtempo" TotalTime="301" AverageBpm="0.00" Tonality="F#m"/>
+    <TRACK TrackID="4" Name="Brass Meridian" Artist="Juno Farrow" Genre="House" TotalTime="388" AverageBpm="124.00" Tonality=""/>
+    <TRACK TrackID="5" Name="Night Ferry" Artist="Halden Moor" Genre="House" TotalTime="340" AverageBpm="125.00" Tonality="Zz"/>
+    <TRACK TrackID="6" Name="" Artist="Nameless" TotalTime="100" AverageBpm="120.00" Tonality="Cm"/>
+    <TRACK TrackID="7" Name="SINEWAVE" Artist="" Kind="WAV File" TotalTime="5" AverageBpm="0.00" Tonality=""/>
+    <TRACK TrackID="8" Name="Demo Loop 1" Artist="Loopmasters" TotalTime="12" AverageBpm="128.00" Tonality="Dm"/>
+  </COLLECTION>
+  <PLAYLISTS>
+    <NODE Type="0" Name="ROOT" Count="0"/>
+  </PLAYLISTS>
+</DJ_PLAYLISTS>

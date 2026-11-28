@@ -54,8 +54,8 @@ export function keyFromTraktorIndex(value: number): KeyCode | null {
 export function parseKey(input: string | null | undefined): KeyCode | null {
   if (input === null || input === undefined) return null;
   const text = input
-    .replace(/♯/g, '#')
-    .replace(/♭/g, 'b')
+    .replace(/\u266f/g, '#')
+    .replace(/\u266d/g, 'b')
     .replace(/\s+/g, ' ')
     .trim();
   if (text === '') return null;

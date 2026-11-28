@@ -19,7 +19,7 @@ const TABLE: [string, string | null][] = [
   ['E flat minor', '2A'], ['A-flat major', '4B'], ['C sharp minor', '12A'], ['G-sharp min', '1A'], ['a-moll', '8A'],
   ['C-Dur', '8B'], ['A mineur', '8A'], ['AM', '11B'], ['bbm', '3A'], ['eb', '5B'],
   // unicode accidentals and German H
-  ['F♯m', '11A'], ['B♭', '6B'], ['E♭ minor', '2A'], ['H', '1B'], ['Hm', '10A'],
+  ['F\u266fm', '11A'], ['B\u266d', '6B'], ['E\u266d minor', '2A'], ['H', '1B'], ['Hm', '10A'],
   // not keys
   ['', null], ['   ', null], ['0A', null], ['13A', null], ['13m', null], ['8C', null], ['X', null], ['Am7', null],
   ['unknown', null], ['-', null], ['128', null], ['A minorish', null],

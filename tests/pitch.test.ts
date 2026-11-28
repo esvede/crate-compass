@@ -59,7 +59,7 @@ describe('formatting', () => {
     expect(formatPitch(3)).toBe('+3%');
     expect(formatPitch(-1.56)).toBe('-1.6%');
     expect(formatPitch(0.01)).toBe('0%');
-    expect(pitchRangeLabel(10)).toBe('±10%');
+    expect(pitchRangeLabel(10)).toBe('\u00b110%');
     expect(pitchRangeLabel(100)).toBe('Wide');
   });
 });

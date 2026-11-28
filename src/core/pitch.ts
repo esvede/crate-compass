@@ -7,7 +7,7 @@ export type PitchRange = (typeof PITCH_RANGES)[number];
 export const DEFAULT_PITCH_RANGE: PitchRange = 10;
 
 export function pitchRangeLabel(range: PitchRange): string {
-  return range === 100 ? 'Wide' : `±${range}%`;
+  return range === 100 ? 'Wide' : `\u00b1${range}%`;
 }
 
 /** Semitones a track moves at a pitch change without key lock. About 6% per semitone. */

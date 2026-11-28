@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<VirtualDJ_Database Version="2023">
+ <Song FilePath="C:\Music\Arlo Venn - Tin Sky.mp3" FileSize="9123456">
+  <Tags Author="Arlo Venn" Title="Tin Sky" Genre="Drum &amp; Bass" Album="Weathervane" Year="2020" Bpm="0.344828" Key="Fm" Stars="4" Flag="1"/>
+  <Infos SongLength="291.42" FirstSeen="1600000000" Bitrate="320"/>
+  <Scan Version="801" Bpm="0.344828" AltBpm="0.689655" Volume="0.9" Key="Fm"/>
+ </Song>
+ <Song FilePath="C:\Music\Sable Ines - Low Tide Motel.flac" FileSize="30123456">
+  <Tags Flag="1"/>
+  <Infos SongLength="402.0"/>
+  <Scan Version="801" Bpm="0.468750" Key="11B"/>
+ </Song>
+ <Song FilePath="C:\Music\untagged.wav" FileSize="123">
+  <Infos SongLength="60.0"/>
+ </Song>
+ <Song FilePath="" FileSize="0">
+  <Tags Author="Nobody"/>
+ </Song>
+</VirtualDJ_Database>

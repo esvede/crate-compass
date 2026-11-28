@@ -1,0 +1,11 @@
+#EXTM3U
+#PLAYLIST:Warm up
+#EXTINF:372,Velmora Kast - Glass Harbour
+/Users/demo/Music/Velmora Kast - Glass Harbour.mp3
+#EXTINF:415,Odrin Vale - Paper Lanterns - Dub Mix
+/Users/demo/Music/02.mp3
+#EXTINF:-1,Just A Title
+/Users/demo/Music/03.mp3
+
+#EXTINF:301 tvg-id="x",Tessa Quill - Slow Orbit
+https://example.invalid/stream/slow%20orbit.mp3
