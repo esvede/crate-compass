@@ -220,6 +220,30 @@ describe('CSV', () => {
     expect(() => parseCsv('just one line of words')).toThrow(/No columns/);
     expect(() => parseCsv('\n\n')).toThrow(/empty/);
   });
+
+  it('recognises a header that contains a synonym alongside other text', () => {
+    const table = parseCsv(
+      'Track,Artiest(en),Tempo (BPM),Energie Level\nGlass Harbour,Velmora Kast,122,5\n',
+    );
+    expect(guessCsvMapping(table)).toMatchObject({ title: 0, artist: 1, bpm: 2, energy: 3 });
+  });
+
+  it('guesses the artist column by content even when the title came from the header', () => {
+    const table = parseCsv('Title,Column 2\nGlass Harbour,Velmora Kast\nSlow Orbit,Tessa Quill\n');
+    const mapping = guessCsvMapping(table);
+    expect(mapping.title).toBe(0);
+    expect(mapping.artist).toBe(1);
+  });
+
+  it('flags a bare "M" key as ambiguous only when the whole column is upper case', () => {
+    const upper = parseCsv('Title,Key\nOne,AM\nTwo,EBM\n');
+    const upperParsed = importCsv(upper, guessCsvMapping(upper));
+    expect(upperParsed.tracks.map((t) => t.ambiguousKey)).toEqual([true, true]);
+
+    const mixed = parseCsv('Title,Key\nOne,AM\nTwo,F#m\n');
+    const mixedParsed = importCsv(mixed, guessCsvMapping(mixed));
+    expect(mixedParsed.tracks.map((t) => t.ambiguousKey)).toEqual([undefined, undefined]);
+  });
 });
 
 describe('Discogs collection CSV', () => {
@@ -326,6 +350,7 @@ describe('import report', () => {
       withoutKey: 2,
       withoutBpm: 1,
       unreadableKeys: 1,
+      ambiguousKeys: 0,
       likelyHalfBpm: [],
       likelyDoubleBpm: [],
       duplicates: [['t1', 't7']],

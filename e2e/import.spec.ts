@@ -1,6 +1,7 @@
+import { fileURLToPath } from 'node:url';
 import { expect, test } from '@playwright/test';
 
-const fixture = (name: string): string => new URL(`../tests/fixtures/${name}`, import.meta.url).pathname;
+const fixture = (name: string): string => fileURLToPath(new URL(`../tests/fixtures/${name}`, import.meta.url));
 
 test('loads the demo library and shows the import report', async ({ page }) => {
   await page.goto('/');

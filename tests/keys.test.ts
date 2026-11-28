@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatKey, keyCode, keyFromTraktorIndex, keyFromWheel, parseKey, transpose, wheelNumber } from '../src/core/keys';
+import { formatKey, keyCode, keyFromTraktorIndex, keyFromWheel, parseKey, parseKeyDetailed, transpose, wheelNumber } from '../src/core/keys';
 
 // input, expected in number + letter notation (null: not a key)
 const TABLE: [string, string | null][] = [
@@ -38,6 +38,16 @@ describe('parseKey', () => {
   it('accepts null and undefined', () => {
     expect(parseKey(null)).toBeNull();
     expect(parseKey(undefined)).toBeNull();
+  });
+
+  it('flags a bare "M" as ambiguous between major and an upper-cased minor marker', () => {
+    expect(parseKeyDetailed('AM')).toEqual({ key: keyCode(9, 'major'), bareMAmbiguous: true });
+    expect(parseKeyDetailed('EBM')).toEqual({ key: keyCode(3, 'major'), bareMAmbiguous: true });
+    // Lower case "m", or a spelled out word, is never ambiguous.
+    expect(parseKeyDetailed('Am')).toEqual({ key: keyCode(9, 'minor'), bareMAmbiguous: false });
+    expect(parseKeyDetailed('A MAJOR')).toEqual({ key: keyCode(9, 'major'), bareMAmbiguous: false });
+    expect(parseKeyDetailed('8A')).toEqual({ key: keyCode(9, 'minor'), bareMAmbiguous: false });
+    expect(parseKeyDetailed('')).toEqual({ key: null, bareMAmbiguous: false });
   });
 });
 

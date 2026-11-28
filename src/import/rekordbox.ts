@@ -1,4 +1,4 @@
-import { clean, compact, optionalText, readKey, toBpm, toDurationSec, toPositiveNumber, toYear } from './common';
+import { clean, compact, keyColumnHasCase, optionalText, readKey, toBpm, toDurationSec, toPositiveNumber, toYear } from './common';
 import type { DraftTrack, ParsedImport } from './common';
 import { ImportError } from './errors';
 import { child, children, parseXml } from './xml';
@@ -32,7 +32,9 @@ export function importRekordboxXml(text: string, root: XmlElement = parseXml(tex
   if (!collection) throw new ImportError('No <COLLECTION> found. Is this a rekordbox collection XML?');
 
   const out: ParsedImport = { format: 'rekordbox-xml', tracks: [], unreadableRows: [] };
-  children(collection, 'TRACK').forEach((el, index) => {
+  const tracksEl = children(collection, 'TRACK');
+  const keyHasCase = keyColumnHasCase(tracksEl.map((el) => el.attrs.Tonality));
+  tracksEl.forEach((el, index) => {
     const a = el.attrs;
     if (isSystemTrack(a)) return;
     const title = clean(a.Name);
@@ -48,7 +50,7 @@ export function importRekordboxXml(text: string, root: XmlElement = parseXml(tex
       album: optionalText(a.Album),
       genre: optionalText(a.Genre),
       bpm: toBpm(a.AverageBpm),
-      ...readKey(a.Tonality),
+      ...readKey(a.Tonality, keyHasCase),
       // rekordbox stores stars as 0, 51, 102, 153, 204, 255
       rating: rating === undefined ? undefined : Math.min(5, Math.round(rating / 51)),
       durationSec: toDurationSec(a.TotalTime),

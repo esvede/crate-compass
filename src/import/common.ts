@@ -1,4 +1,4 @@
-import { parseKey } from '../core/keys';
+import { parseKeyDetailed } from '../core/keys';
 import type { KeyCode, SourceFormat, Track, UnreadableRow } from '../core/types';
 
 /** What every importer returns. Ids, flags and the report are added afterwards. */
@@ -8,7 +8,7 @@ export interface ParsedImport {
   unreadableRows: UnreadableRow[];
 }
 
-export type DraftTrack = Omit<Track, 'id' | 'flags'> & { unreadableKey?: boolean };
+export type DraftTrack = Omit<Track, 'id' | 'flags'> & { unreadableKey?: boolean; ambiguousKey?: boolean };
 
 export function clean(value: string | undefined | null): string {
   return (value ?? '').replace(/\s+/g, ' ').trim();
@@ -47,12 +47,32 @@ export function toYear(raw: string | undefined | null): number | undefined {
   return m ? Number(m[0]) : undefined;
 }
 
-/** Key text to KeyCode, and whether there was text that could not be read. */
-export function readKey(raw: string | undefined | null): { key?: KeyCode; unreadableKey?: true } {
+/**
+ * Does any value in this key column use a lowercase letter? If so, case carries meaning in this
+ * file (a capital "M" is then a deliberate major marker, distinct from lowercase "m" for minor).
+ * If every value is upper case, that distinction does not exist.
+ */
+export function keyColumnHasCase(values: Iterable<string | undefined | null>): boolean {
+  for (const v of values) {
+    if (v && /[a-z]/.test(v)) return true;
+  }
+  return false;
+}
+
+/**
+ * Key text to KeyCode, whether there was text that could not be read, and whether a bare "M" was
+ * read as major only because there was nothing in the column to decide it either way.
+ */
+export function readKey(
+  raw: string | undefined | null,
+  columnHasCase = true,
+): { key?: KeyCode; unreadableKey?: true; ambiguousKey?: true } {
   const text = clean(raw);
   if (text === '') return {};
-  const key = parseKey(text);
-  return key ? { key } : { unreadableKey: true };
+  const { key, bareMAmbiguous } = parseKeyDetailed(text);
+  if (!key) return { unreadableKey: true };
+  if (bareMAmbiguous && !columnHasCase) return { key, ambiguousKey: true };
+  return { key };
 }
 
 /** Cleaned text, or undefined when there is none. */

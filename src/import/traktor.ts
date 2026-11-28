@@ -1,5 +1,5 @@
 import { keyFromTraktorIndex } from '../core/keys';
-import { clean, compact, optionalText, readKey, toBpm, toDurationSec, toPositiveNumber, toYear } from './common';
+import { clean, compact, keyColumnHasCase, optionalText, readKey, toBpm, toDurationSec, toPositiveNumber, toYear } from './common';
 import type { DraftTrack, ParsedImport } from './common';
 import { ImportError } from './errors';
 import { child, children, parseXml } from './xml';
@@ -20,7 +20,9 @@ export function importTraktorNml(text: string, root: XmlElement = parseXml(text)
   if (!collection) throw new ImportError('No <COLLECTION> found. Is this a Traktor NML file?');
 
   const out: ParsedImport = { format: 'traktor-nml', tracks: [], unreadableRows: [] };
-  children(collection, 'ENTRY').forEach((entry, index) => {
+  const entries = children(collection, 'ENTRY');
+  const keyHasCase = keyColumnHasCase(entries.map((entry) => child(entry, 'INFO')?.attrs.KEY));
+  entries.forEach((entry, index) => {
     const title = clean(entry.attrs.TITLE);
     if (title === '') {
       out.unreadableRows.push({ row: index + 1, reason: 'Entry without a title' });
@@ -37,7 +39,7 @@ export function importTraktorNml(text: string, root: XmlElement = parseXml(text)
       genre: optionalText(info.GENRE),
       bpm: toBpm(child(entry, 'TEMPO')?.attrs.BPM),
       // the analysed key wins over the text tag
-      ...(indexed ? { key: indexed } : readKey(info.KEY)),
+      ...(indexed ? { key: indexed } : readKey(info.KEY, keyHasCase)),
       rating: ranking === undefined ? undefined : Math.min(5, Math.round(ranking / 51)),
       durationSec: toDurationSec(info.PLAYTIME),
       label: optionalText(info.LABEL),

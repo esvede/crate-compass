@@ -47,42 +47,63 @@ export function keyFromTraktorIndex(value: number): KeyCode | null {
   return keyCode(value % 12, value < 12 ? 'major' : 'minor');
 }
 
+export interface KeyParseResult {
+  key: KeyCode | null;
+  /**
+   * A lone capital "M" is read as the jazz spelling for major, as opposed to a lone small "m" for
+   * minor. In a column that is entirely upper case (no lowercase letter anywhere), that contrast
+   * does not exist, so a bare "M" could just as well be an upper-cased minor marker. True when this
+   * input hit that case: the caller should flag it instead of trusting the major guess silently.
+   */
+  bareMAmbiguous: boolean;
+}
+
 /**
  * Read a key in any common notation: 8A, 08A, 8m, 8d, Am, A minor, A min, F#m, Gb maj, a-moll.
- * Returns null when the text is empty or not a key.
+ * `key` is null when the text is empty or not a key.
  */
-export function parseKey(input: string | null | undefined): KeyCode | null {
-  if (input === null || input === undefined) return null;
+export function parseKeyDetailed(input: string | null | undefined): KeyParseResult {
+  const none: KeyParseResult = { key: null, bareMAmbiguous: false };
+  if (input === null || input === undefined) return none;
   const text = input
     .replace(/\u266f/g, '#')
     .replace(/\u266d/g, 'b')
     .replace(/\s+/g, ' ')
     .trim();
-  if (text === '') return null;
+  if (text === '') return none;
 
   const numbered = /^0*(\d{1,2}) ?([abmd])$/i.exec(text);
   if (numbered) {
     const n = Number(numbered[1]);
-    if (n < 1 || n > 12) return null;
+    if (n < 1 || n > 12) return none;
     const letter = (numbered[2] as string).toLowerCase();
-    if (letter === 'a') return keyFromWheel(n, 'minor');
-    if (letter === 'b') return keyFromWheel(n, 'major');
+    if (letter === 'a') return { key: keyFromWheel(n, 'minor'), bareMAmbiguous: false };
+    if (letter === 'b') return { key: keyFromWheel(n, 'major'), bareMAmbiguous: false };
     // Open Key: 1 is where number + letter has 8.
-    return keyFromWheel(n + 7, letter === 'm' ? 'minor' : 'major');
+    return { key: keyFromWheel(n + 7, letter === 'm' ? 'minor' : 'major'), bareMAmbiguous: false };
   }
 
   const musical = /^([a-h])(#|b| ?sharp| ?flat|-sharp|-flat)?[ -]?([a-z]*)$/i.exec(text);
-  if (!musical) return null;
+  if (!musical) return none;
   const natural = NATURALS[(musical[1] as string).toLowerCase()];
-  if (natural === undefined) return null;
+  if (natural === undefined) return none;
   const accidental = (musical[2] ?? '').toLowerCase().replace(/[ -]/g, '');
   const shift = accidental === '#' || accidental === 'sharp' ? 1 : accidental === '' ? 0 : -1;
   const rawMode = musical[3] ?? '';
+  const bareM = rawMode === 'M';
   // A lone capital M is the jazz spelling for major; a lone small m is minor.
-  const word = rawMode === 'M' ? 'maj' : rawMode.toLowerCase();
-  if (MINOR_WORDS.has(word)) return keyCode(natural + shift, 'minor');
-  if (MAJOR_WORDS.has(word)) return keyCode(natural + shift, 'major');
-  return null;
+  const word = bareM ? 'maj' : rawMode.toLowerCase();
+  if (MINOR_WORDS.has(word)) return { key: keyCode(natural + shift, 'minor'), bareMAmbiguous: false };
+  if (MAJOR_WORDS.has(word)) return { key: keyCode(natural + shift, 'major'), bareMAmbiguous: bareM };
+  return none;
+}
+
+/**
+ * Read a key in any common notation: 8A, 08A, 8m, 8d, Am, A minor, A min, F#m, Gb maj, a-moll.
+ * Returns null when the text is empty or not a key.
+ */
+export function parseKey(input: string | null | undefined): KeyCode | null {
+  return parseKeyDetailed(input).key;
 }
 
 export function formatKey(key: KeyCode, notation: KeyNotation = 'number-letter'): string {

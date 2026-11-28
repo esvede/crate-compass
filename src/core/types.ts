@@ -7,7 +7,14 @@ export interface KeyCode {
 
 export type SourceFormat = 'rekordbox-xml' | 'traktor-nml' | 'virtualdj-xml' | 'csv' | 'discogs-csv' | 'm3u' | 'demo';
 
-export type TrackFlag = 'missing-key' | 'missing-bpm' | 'unreadable-key' | 'bpm-maybe-half' | 'bpm-maybe-double' | 'duplicate';
+export type TrackFlag =
+  | 'missing-key'
+  | 'missing-bpm'
+  | 'unreadable-key'
+  | 'ambiguous-key'
+  | 'bpm-maybe-half'
+  | 'bpm-maybe-double'
+  | 'duplicate';
 
 export interface Track {
   id: string;
@@ -45,6 +52,8 @@ export interface ImportReport {
   withoutBpm: number;
   /** Rows whose key text was present but could not be understood. */
   unreadableKeys: number;
+  /** Rows with a key text that could be a bare "M" for major or an upper-cased minor marker. */
+  ambiguousKeys: number;
   likelyHalfBpm: string[];
   likelyDoubleBpm: string[];
   /** Groups of track ids that look like the same track. */

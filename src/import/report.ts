@@ -34,10 +34,13 @@ function bpmSuspects(tracks: Track[]): Map<string, 'bpm-maybe-half' | 'bpm-maybe
     list.push(t.bpm as number);
     byGenre.set(norm(t.genre), list);
   }
+  const genreMedian = new Map<string, number>();
+  for (const [genre, values] of byGenre) {
+    if (values.length >= MIN_GROUP) genreMedian.set(genre, median(values));
+  }
   const near = (value: number, reference: number): boolean => Math.abs(value / reference - 1) <= 0.2;
   for (const t of withBpm) {
-    const genre = t.genre ? byGenre.get(norm(t.genre)) : undefined;
-    const reference = genre && genre.length >= MIN_GROUP ? median(genre) : overall;
+    const reference = (t.genre ? genreMedian.get(norm(t.genre)) : undefined) ?? overall;
     const bpm = t.bpm as number;
     if (near(bpm, reference)) continue;
     if (near(bpm * 2, reference)) out.set(t.id, 'bpm-maybe-half');
@@ -67,13 +70,18 @@ export interface LibraryOptions {
 /** Give the parsed tracks ids and flags, and write the import report. */
 export function buildLibrary(parsed: ParsedImport, options: LibraryOptions): Library {
   let unreadableKeys = 0;
+  let ambiguousKeys = 0;
   const tracks: Track[] = parsed.tracks.map((draft, index) => {
-    const { unreadableKey, ...rest } = draft;
+    const { unreadableKey, ambiguousKey, ...rest } = draft;
     const flags: TrackFlag[] = [];
     if (!rest.key) flags.push('missing-key');
     if (unreadableKey) {
       flags.push('unreadable-key');
       unreadableKeys++;
+    }
+    if (ambiguousKey) {
+      flags.push('ambiguous-key');
+      ambiguousKeys++;
     }
     if (rest.bpm === undefined) flags.push('missing-bpm');
     return { ...rest, id: `t${index + 1}`, flags };
@@ -94,6 +102,7 @@ export function buildLibrary(parsed: ParsedImport, options: LibraryOptions): Lib
     withoutKey: tracks.filter((t) => !t.key).length,
     withoutBpm: tracks.filter((t) => t.bpm === undefined).length,
     unreadableKeys,
+    ambiguousKeys,
     likelyHalfBpm: tracks.filter((t) => t.flags.includes('bpm-maybe-half')).map((t) => t.id),
     likelyDoubleBpm: tracks.filter((t) => t.flags.includes('bpm-maybe-double')).map((t) => t.id),
     duplicates,

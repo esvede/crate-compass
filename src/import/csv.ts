@@ -1,5 +1,5 @@
 import { parseKey } from '../core/keys';
-import { clean, compact, optionalText, readKey, toBpm, toDurationSec, toEnergy, toPositiveNumber, toYear } from './common';
+import { clean, compact, keyColumnHasCase, optionalText, readKey, toBpm, toDurationSec, toEnergy, toPositiveNumber, toYear } from './common';
 import type { DraftTrack, ParsedImport } from './common';
 import { ImportError } from './errors';
 
@@ -130,13 +130,30 @@ const norm = (text: string): string =>
     .replace(/[^a-z0-9#]+/g, ' ')
     .trim();
 
+/** Is `word` present in `text` as a whole word (not as part of a longer word)? */
+function hasWord(text: string, word: string): boolean {
+  return new RegExp(`(?:^| )${word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?: |$)`).test(text);
+}
+
 function headerField(header: string): CsvField | null {
   const h = norm(header);
   if (h === '') return null;
   for (const field of CSV_FIELDS) {
     if (SYNONYMS[field].includes(h)) return field;
   }
-  return null;
+  // No exact match: a header like "Tempo (BPM)" or "Artiest(en)" contains a synonym as a word
+  // alongside other text. Prefer the longest matching synonym to avoid short, generic words.
+  let best: CsvField | null = null;
+  let bestLength = 0;
+  for (const field of CSV_FIELDS) {
+    for (const synonym of SYNONYMS[field]) {
+      if (synonym.length > bestLength && hasWord(h, synonym)) {
+        best = field;
+        bestLength = synonym.length;
+      }
+    }
+  }
+  return best;
 }
 
 export function parseCsv(input: string): CsvTable {
@@ -222,14 +239,17 @@ export function guessCsvMapping(table: CsvTable): CsvMapping {
     if (column !== null) take('energy', column);
   }
   // Without a header: the first two free text columns are most often artist and title.
-  if (mapping.title === null) {
+  if (mapping.title === null || mapping.artist === null) {
     const isText = (v: string): boolean => /[a-z]/i.test(v) && !/^\d+([.,:]\d+)*$/.test(v);
     const textColumns = free().filter((c) => share(table, c, isText) > 0.8);
-    if (mapping.artist === null && textColumns.length >= 2) {
+    if (mapping.title === null && mapping.artist === null && textColumns.length >= 2) {
       take('artist', textColumns[0] as number);
       take('title', textColumns[1] as number);
-    } else if (textColumns.length >= 1) {
+    } else if (mapping.title === null && textColumns.length >= 1) {
       take('title', textColumns[0] as number);
+    } else if (mapping.artist === null && textColumns.length >= 1) {
+      // The title came from the header; the best remaining free text column is likely the artist.
+      take('artist', textColumns[0] as number);
     }
   }
   return mapping;
@@ -243,6 +263,8 @@ export function importCsv(table: CsvTable, mapping: CsvMapping): ParsedImport {
     tracks: [],
     unreadableRows: table.badLines.map((b) => ({ row: b.line, reason: b.reason })),
   };
+  const keyColumn = mapping.key;
+  const keyHasCase = keyColumnHasCase(keyColumn === null ? [] : table.rows.map((row) => row[keyColumn]));
   table.rows.forEach((row, index) => {
     const get = (field: CsvField): string => {
       const column = mapping[field];
@@ -261,7 +283,7 @@ export function importCsv(table: CsvTable, mapping: CsvMapping): ParsedImport {
       album: optionalText(get('album')),
       genre: optionalText(get('genre')),
       bpm: toBpm(get('bpm')),
-      ...readKey(get('key')),
+      ...readKey(get('key'), keyHasCase),
       energy: toEnergy(get('energy')),
       rating: rating === undefined ? undefined : Math.min(5, Math.round(rating > 5 ? rating / 51 : rating)),
       durationSec: toDurationSec(get('duration')),

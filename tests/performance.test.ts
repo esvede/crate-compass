@@ -1,0 +1,29 @@
+import { describe, expect, it } from 'vitest';
+import type { DraftTrack } from '../src/import/common';
+import { buildLibrary } from '../src/import/report';
+
+function manyTracks(count: number): DraftTrack[] {
+  const genres = ['House', 'Techno', 'Trance', 'Drum & Bass', 'Downtempo'];
+  return Array.from({ length: count }, (_, i) => ({
+    title: `Track ${i}`,
+    artist: `Artist ${i % 500}`,
+    genre: genres[i % genres.length] as string,
+    bpm: 110 + (i % 40),
+    key: { tonic: i % 12, mode: i % 2 === 0 ? 'minor' : 'major' },
+    source: { format: 'demo' as const },
+    tags: [],
+  }));
+}
+
+describe('buildLibrary performance', () => {
+  it('builds the report for 10,000 tracks well under a second', () => {
+    const drafts = manyTracks(10000);
+    const start = performance.now();
+    const library = buildLibrary({ format: 'demo', tracks: drafts, unreadableRows: [] }, { name: 'Bench' });
+    const elapsed = performance.now() - start;
+    expect(library.tracks).toHaveLength(10000);
+    // The genre median used to be recomputed per track (quadratic): 10,000 tracks took 6 seconds,
+    // 50,000 took 137 seconds. Computed once per genre, this stays well under a second.
+    expect(elapsed).toBeLessThan(1000);
+  });
+});

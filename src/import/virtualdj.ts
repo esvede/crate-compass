@@ -1,4 +1,4 @@
-import { clean, compact, optionalText, fromFileName, readKey, toBpm, toDurationSec, toPositiveNumber, toYear } from './common';
+import { clean, compact, optionalText, fromFileName, keyColumnHasCase, readKey, toBpm, toDurationSec, toPositiveNumber, toYear } from './common';
 import type { DraftTrack, ParsedImport } from './common';
 import { ImportError } from './errors';
 import { child, children, parseXml } from './xml';
@@ -16,7 +16,11 @@ export function importVirtualDjXml(text: string, root: XmlElement = parseXml(tex
   if (root.name !== 'VirtualDJ_Database') throw new ImportError('No <VirtualDJ_Database> found. Is this a VirtualDJ database.xml?');
 
   const out: ParsedImport = { format: 'virtualdj-xml', tracks: [], unreadableRows: [] };
-  children(root, 'Song').forEach((song, index) => {
+  const songs = children(root, 'Song');
+  const keyHasCase = keyColumnHasCase(
+    songs.map((song) => clean(child(song, 'Tags')?.attrs.Key) || child(song, 'Scan')?.attrs.Key),
+  );
+  songs.forEach((song, index) => {
     const tags = child(song, 'Tags')?.attrs ?? {};
     const scan = child(song, 'Scan')?.attrs ?? {};
     const path = clean(song.attrs.FilePath);
@@ -33,7 +37,7 @@ export function importVirtualDjXml(text: string, root: XmlElement = parseXml(tex
       album: optionalText(tags.Album),
       genre: optionalText(tags.Genre),
       bpm: beatLengthToBpm(tags.Bpm) ?? beatLengthToBpm(scan.Bpm),
-      ...readKey(clean(tags.Key) || scan.Key),
+      ...readKey(clean(tags.Key) || scan.Key, keyHasCase),
       rating: stars === undefined ? undefined : Math.min(5, Math.round(stars)),
       durationSec: toDurationSec(child(song, 'Infos')?.attrs.SongLength),
       label: optionalText(tags.Label),
