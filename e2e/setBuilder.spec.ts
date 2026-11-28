@@ -6,7 +6,7 @@ const fixture = (name: string): string => fileURLToPath(new URL(`../tests/fixtur
 test.beforeEach(async ({ page }) => {
   await page.goto('/');
   await page.getByRole('button', { name: 'Try the demo library' }).click();
-  await expect(page.getByRole('heading', { name: 'Demo library' })).toBeVisible();
+  await expect(page.locator('.dig-stage')).toBeVisible();
   await page.getByRole('tab', { name: 'Set builder' }).click();
 });
 
@@ -96,6 +96,8 @@ test('a track without a key is told it will never bridge, whatever the length', 
   await page.getByRole('button', { name: 'Import another file' }).click();
   await page.getByLabel('Library file').setInputFiles(fixture('library.csv'));
   await page.getByRole('button', { name: /^Import \d+ rows$/ }).click();
+  await expect(page.locator('.dig-stage')).toBeVisible();
+  await page.getByRole('tab', { name: 'Report' }).click();
   await expect(page.locator('.stat').filter({ hasText: 'Tracks' }).locator('dd')).toHaveText('7');
   await page.getByRole('tab', { name: 'Set builder' }).click();
 
@@ -148,6 +150,8 @@ test('a set pointing at tracks from another library is never reported as clean',
   await page.getByRole('tab', { name: 'Report' }).click();
   await page.getByRole('button', { name: 'Import another file' }).click();
   await page.getByLabel('Library file').setInputFiles(fixture('rekordbox.xml'));
+  await expect(page.locator('.dig-stage')).toBeVisible();
+  await page.getByRole('tab', { name: 'Report' }).click();
   await expect(page.getByText('Import report: rekordbox XML')).toBeVisible();
 
   await page.getByRole('tab', { name: 'Set builder' }).click();

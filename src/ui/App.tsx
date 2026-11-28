@@ -5,6 +5,8 @@ import type { CsvField, CsvMapping, CsvTable } from '../import';
 import type { WorkerRequest, WorkerResponse } from '../import/worker';
 import type { Library } from '../core/types';
 import { clearAll, loadLibrary, saveLibrary } from '../storage/db';
+import { DIG_SETTINGS_KEY } from './digSettings';
+import { THEME_KEY } from './theme';
 import { plural } from './format';
 import { Workspace } from './Workspace';
 
@@ -129,6 +131,12 @@ export function App(): JSX.Element {
   const clearMyData = async (): Promise<void> => {
     if (!window.confirm('Clear your library and every saved set? This cannot be undone.')) return;
     await clearAll();
+    try {
+      globalThis.localStorage?.removeItem(DIG_SETTINGS_KEY);
+      globalThis.localStorage?.removeItem(THEME_KEY);
+    } catch {
+      // No storage to clear.
+    }
     setError(null);
     setView({ step: 'start' });
   };

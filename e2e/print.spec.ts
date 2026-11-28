@@ -26,7 +26,7 @@ for (const scheme of SCHEMES) {
     try {
       await page.goto('/');
       await page.getByRole('button', { name: 'Try the demo library' }).click();
-      await expect(page.getByRole('heading', { name: 'Demo library' })).toBeVisible();
+      await expect(page.locator('.dig-stage')).toBeVisible();
       await page.getByRole('tab', { name: 'Set builder' }).click();
 
       const adder = page.getByLabel('Add a track');
@@ -84,7 +84,7 @@ test('printing an empty set says so instead of printing a blank page', async ({ 
   try {
     await page.goto('/');
     await page.getByRole('button', { name: 'Try the demo library' }).click();
-    await expect(page.getByRole('heading', { name: 'Demo library' })).toBeVisible();
+    await expect(page.locator('.dig-stage')).toBeVisible();
     await page.emulateMedia({ media: 'print' });
     const pdf = await page.pdf({ format: 'A4', printBackground: true });
     const text = squash(pdfText(pdf));

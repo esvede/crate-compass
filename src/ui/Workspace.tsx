@@ -7,12 +7,15 @@ import type { PitchRange } from '../core/pitch';
 import type { DjSet, Library } from '../core/types';
 import { loadSets, loadSettings, saveSets, saveSettings } from '../storage/db';
 import { plural, trackLabel, trackMeta } from './format';
+import { DigView } from './DigView';
 import { Key } from './Key';
 import { KeyWheelView } from './KeyWheelView';
 import { LibraryView } from './LibraryView';
 import { NextTrackPanel } from './NextTrackPanel';
 import { RecordView } from './RecordView';
 import { SetBuilderView } from './SetBuilderView';
+import { applyTheme, loadTheme, saveTheme, systemTheme } from './theme';
+import type { Theme } from './theme';
 
 const FORMAT_NAMES: Record<Library['report']['format'], string> = {
   'rekordbox-xml': 'rekordbox XML',
@@ -24,15 +27,16 @@ const FORMAT_NAMES: Record<Library['report']['format'], string> = {
   demo: 'Demo library',
 };
 
-type Tab = 'report' | 'library' | 'records' | 'next' | 'wheel' | 'set';
+type Tab = 'dig' | 'library' | 'records' | 'next' | 'wheel' | 'set' | 'report';
 
 const TABS: { id: Tab; label: string }[] = [
-  { id: 'report', label: 'Report' },
+  { id: 'dig', label: 'Dig' },
   { id: 'library', label: 'Library' },
   { id: 'records', label: 'Records' },
   { id: 'next', label: 'Next track' },
   { id: 'wheel', label: 'Key wheel' },
   { id: 'set', label: 'Set builder' },
+  { id: 'report', label: 'Report' },
 ];
 
 function newSet(): DjSet {
@@ -41,11 +45,12 @@ function newSet(): DjSet {
 
 export function Workspace(props: { library: Library; onReset: () => void; onLibraryChange: (library: Library) => void }): JSX.Element {
   const { library } = props;
-  const [tab, setTab] = useState<Tab>('report');
+  const [tab, setTab] = useState<Tab>('dig');
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [notation, setNotation] = useState<KeyNotation>('number-letter');
   const [pitchRange, setPitchRange] = useState<PitchRange>(DEFAULT_PITCH_RANGE);
   const [set, setSet] = useState<DjSet>(newSet);
+  const [theme, setTheme] = useState<Theme>(() => loadTheme() ?? systemTheme());
   const tabRefs = useRef(new Map<Tab, HTMLButtonElement>());
   const panelRef = useRef<HTMLDivElement>(null);
   const focusPanelOnNextTabChange = useRef(false);
@@ -101,9 +106,20 @@ export function Workspace(props: { library: Library; onReset: () => void; onLibr
     panelRef.current?.focus();
   }, [tab]);
 
-  const selectAndShowNext = (id: string): void => {
+  // Light or dark is the DJ's own call, remembered; without a choice the system decides.
+  useEffect(() => {
+    if (loadTheme() !== null) applyTheme(theme);
+  }, []);
+
+  const updateTheme = (next: Theme): void => {
+    setTheme(next);
+    saveTheme(next);
+    applyTheme(next);
+  };
+
+  const selectAndDig = (id: string): void => {
     setSelectedId(id);
-    setTab('next');
+    setTab('dig');
     focusPanelOnNextTabChange.current = true;
   };
 
@@ -167,11 +183,20 @@ export function Workspace(props: { library: Library; onReset: () => void; onLibr
             </option>
           ))}
         </select>
+        <button
+          type="button"
+          class="pill theme-toggle"
+          aria-label={theme === 'dark' ? 'Switch to the light theme' : 'Switch to the dark theme'}
+          onClick={() => updateTheme(theme === 'dark' ? 'light' : 'dark')}
+        >
+          {theme === 'dark' ? 'Light' : 'Dark'}
+        </button>
       </nav>
       <div ref={panelRef} id={`panel-${tab}`} role="tabpanel" aria-labelledby={`tab-${tab}`} tabindex={-1}>
+        {tab === 'dig' && <DigView library={library} notation={notation} selectedId={selectedId} onSelect={setSelectedId} />}
         {tab === 'report' && <Report library={library} notation={notation} formatName={FORMAT_NAMES[library.report.format]} onReset={props.onReset} />}
-        {tab === 'library' && <LibraryView library={library} notation={notation} selectedId={selectedId} onSelect={selectAndShowNext} />}
-        {tab === 'records' && <RecordView library={library} notation={notation} onSelect={selectAndShowNext} />}
+        {tab === 'library' && <LibraryView library={library} notation={notation} selectedId={selectedId} onSelect={selectAndDig} />}
+        {tab === 'records' && <RecordView library={library} notation={notation} onSelect={selectAndDig} />}
         {tab === 'next' && (
           <div class="next-work">
             <LibraryView library={library} notation={notation} selectedId={selectedId} onSelect={setSelectedId} />

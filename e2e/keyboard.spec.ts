@@ -3,18 +3,18 @@ import { expect, test } from '@playwright/test';
 test('focus moves into the workspace after "Try the demo library", not to the document body', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('button', { name: 'Try the demo library' }).click();
-  await expect(page.getByRole('heading', { name: 'Demo library' })).toBeVisible();
+  await expect(page.locator('.dig-stage')).toBeVisible();
   const tag = await page.evaluate(() => document.activeElement?.tagName);
   expect(tag).not.toBe('BODY');
 });
 
-test('picking a row with the keyboard moves focus into the next track panel', async ({ page }) => {
+test('picking a row with the keyboard moves focus into the Dig screen', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('button', { name: 'Try the demo library' }).click();
   await page.getByRole('tab', { name: 'Library' }).click();
   await page.locator('.grid-row.selectable').first().focus();
   await page.keyboard.press('Enter');
-  await expect(page.getByRole('tab', { name: 'Next track' })).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByRole('tab', { name: 'Dig' })).toHaveAttribute('aria-selected', 'true');
   const tag = await page.evaluate(() => document.activeElement?.tagName);
   expect(tag).not.toBe('BODY');
 });
@@ -22,12 +22,12 @@ test('picking a row with the keyboard moves focus into the next track panel', as
 test('arrow keys move the tab list and activate a tab without a click', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('button', { name: 'Try the demo library' }).click();
-  await page.getByRole('tab', { name: 'Report' }).focus();
+  await page.getByRole('tab', { name: 'Dig' }).focus();
   await page.keyboard.press('ArrowRight');
   await expect(page.getByRole('tab', { name: 'Library' })).toHaveAttribute('aria-selected', 'true');
   await expect(page.getByRole('tab', { name: 'Library' })).toBeFocused();
   await page.keyboard.press('ArrowLeft');
-  await expect(page.getByRole('tab', { name: 'Report' })).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByRole('tab', { name: 'Dig' })).toHaveAttribute('aria-selected', 'true');
 });
 
 test('arrow keys move focus through the library list past the rendered rows', async ({ page }) => {

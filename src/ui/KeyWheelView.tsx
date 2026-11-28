@@ -3,7 +3,7 @@ import type { JSX } from 'preact';
 import { formatKey } from '../core/keys';
 import type { KeyNotation } from '../core/keys';
 import { keyRelation, SAFE_SCORE } from '../core/matcher';
-import { ALL_KEYS, BAND_HALF, bestConnections, buildWheelData, connectionPath, keyId, keyPoint, segmentPath, tickPath } from '../core/wheel';
+import { ALL_KEYS, BAND_HALF, bestConnections, buildWheelData, keyId, keyPoint, segmentPath, tickPath } from '../core/wheel';
 import type { KeyCode, Library, Track } from '../core/types';
 import { plural } from './format';
 
@@ -33,6 +33,9 @@ export function KeyWheelView(props: {
 }): JSX.Element {
   const { library, notation, selectedId } = props;
   const [zoomedKey, setZoomedKey] = useState<string | null>(null);
+  const [hoverKey, setHoverKey] = useState<string | null>(null);
+  // Hover lights a key and shows what is in it; a click pins that list so it can be used.
+  const shownKey = zoomedKey ?? hoverKey;
 
   const wheelData = useMemo(() => buildWheelData(library.tracks), [library]);
   const maxCount = Math.max(1, ...wheelData.counts.values());
@@ -40,10 +43,10 @@ export function KeyWheelView(props: {
   const selectedTrack = selectedId ? (library.tracks.find((t) => t.id === selectedId) ?? null) : null;
   const highlighted = selectedTrack?.key ? bestConnections(selectedTrack.key, wheelData.counts) : [];
 
-  const zoomedTracks = useMemo(() => {
-    if (!zoomedKey) return [];
-    return library.tracks.filter((t) => t.key && keyId(t.key) === zoomedKey);
-  }, [library, zoomedKey]);
+  const shownTracks = useMemo(() => {
+    if (!shownKey) return [];
+    return library.tracks.filter((t) => t.key && keyId(t.key) === shownKey);
+  }, [library, shownKey]);
 
   const keyLabel = (key: KeyCode): string => formatKey(key, notation);
   const hub = LAYOUT.innerR - BAND_HALF;
@@ -54,8 +57,8 @@ export function KeyWheelView(props: {
     <section class="wheel-view">
       <p class="lead">
         {selectedTrack?.key
-          ? `Best connections from ${trackLabel(selectedTrack)}: its key in signal green, one step in ink with a thin line, the rest grey. Click a segment to see its tracks.`
-          : 'A thin tick per key, length is how many tracks it holds. Pick a track to see its best connections. Click a segment to see its tracks.'}
+          ? `Best connections from ${trackLabel(selectedTrack)}: its key in signal green, one step in ink, the rest grey. Hover a key to light its tracks, click one to keep the list.`
+          : 'A thin tick per key, length is how many tracks it holds. Hover a key to light its tracks, click one to keep the list.'}
       </p>
       <div class="wheel-body">
       <figure class="wheel">
@@ -74,33 +77,23 @@ export function KeyWheelView(props: {
           <circle cx={LAYOUT.center} cy={LAYOUT.center} r={bandGap} class="ring" />
           <circle cx={LAYOUT.center} cy={LAYOUT.center} r={outerEdge} class="ring" />
         </g>
-        {selectedTrack?.key && (
-          <g class="wheel-highlight">
-            {highlighted.map((h) => (
-              <path
-                key={keyId(h.key)}
-                d={connectionPath(selectedTrack.key as KeyCode, h.key, LAYOUT)}
-                fill="none"
-                stroke={relationClass(h.key, selectedTrack.key) === 'rel-step' ? 'var(--ink)' : 'var(--far)'}
-                stroke-width={1.5}
-              />
-            ))}
-          </g>
-        )}
         <g class="wheel-segments">
           {ALL_KEYS.map((key) => {
             const count = wheelData.counts.get(keyId(key)) ?? 0;
             const isZoomed = zoomedKey === keyId(key);
+            const isLit = shownKey === keyId(key);
             const toggle = (): void => setZoomedKey(zoomedKey === keyId(key) ? null : keyId(key));
             return (
               <path
                 key={keyId(key)}
                 d={segmentPath(key, LAYOUT)}
-                class={count > 0 ? 'wheel-segment' : 'wheel-segment empty'}
+                class={`${count > 0 ? 'wheel-segment' : 'wheel-segment empty'}${isLit ? ' lit' : ''}`}
                 fill="transparent"
                 stroke={isZoomed ? 'var(--focus)' : 'none'}
                 stroke-width={isZoomed ? 2.5 : 1}
                 onClick={count > 0 ? toggle : undefined}
+                onMouseEnter={count > 0 ? () => setHoverKey(keyId(key)) : undefined}
+                onMouseLeave={count > 0 ? () => setHoverKey(null) : undefined}
                 onKeyDown={
                   count > 0
                     ? (e: KeyboardEvent) => {
@@ -121,7 +114,8 @@ export function KeyWheelView(props: {
           {ALL_KEYS.map((key) => {
             const count = wheelData.counts.get(keyId(key)) ?? 0;
             const rel = relationClass(key, selectedTrack?.key);
-            const fill = rel === 'cur' ? 'var(--same)' : rel === 'rel-step' ? 'var(--ink)' : 'var(--far)';
+            const lit = shownKey === keyId(key);
+            const fill = lit ? 'var(--focus)' : rel === 'cur' ? 'var(--same)' : rel === 'rel-step' ? 'var(--ink)' : 'var(--far)';
             return (
               <path
                 key={keyId(key)}
@@ -138,7 +132,8 @@ export function KeyWheelView(props: {
           {ALL_KEYS.map((key) => {
             const p = keyPoint(key, LAYOUT);
             const rel = relationClass(key, selectedTrack?.key);
-            const cls = rel === 'cur' ? 'wheel-label cur' : rel === 'rel-step' ? 'wheel-label rel-step' : 'wheel-label';
+            const base = rel === 'cur' ? 'wheel-label cur' : rel === 'rel-step' ? 'wheel-label rel-step' : 'wheel-label';
+            const cls = shownKey === keyId(key) ? `${base} lit` : base;
             return (
               <text key={keyId(key)} x={p.x} y={p.y} class={cls} text-anchor="middle" dominant-baseline="central">
                 {keyLabel(key)}
@@ -180,14 +175,14 @@ export function KeyWheelView(props: {
       </figcaption>
       </figure>
       <aside class="wheel-aside">
-        {zoomedKey ? (
+        {shownKey ? (
           <div class="wheel-zoom">
             <h3>
-              {formatKey(ALL_KEYS.find((k) => keyId(k) === zoomedKey) as KeyCode, notation)} ({zoomedTracks.length}{' '}
-              {plural(zoomedTracks.length, 'track')})
+              {formatKey(ALL_KEYS.find((k) => keyId(k) === shownKey) as KeyCode, notation)} ({shownTracks.length}{' '}
+              {plural(shownTracks.length, 'track')})
             </h3>
             <ul class="pick-list">
-              {zoomedTracks.slice(0, 300).map((t) => (
+              {shownTracks.slice(0, 300).map((t) => (
                 <li key={t.id}>
                   <button type="button" class="link" onClick={() => props.onSelect(t.id)}>
                     {trackLabel(t)}
@@ -195,10 +190,10 @@ export function KeyWheelView(props: {
                 </li>
               ))}
             </ul>
-            {zoomedTracks.length > 300 && <p class="muted">Showing the first 300 of {zoomedTracks.length}.</p>}
+            {shownTracks.length > 300 && <p class="muted">Showing the first 300 of {shownTracks.length}.</p>}
           </div>
         ) : (
-          <p class="muted">Click a segment to see the tracks in that key.</p>
+          <p class="muted">Hover a key to see what is in it, click to keep the list.</p>
         )}
       </aside>
       </div>

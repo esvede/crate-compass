@@ -1,9 +1,10 @@
 import { expect, test } from '@playwright/test';
+import { waitForStored } from './persisted';
 
 test.beforeEach(async ({ page }) => {
   await page.goto('/');
   await page.getByRole('button', { name: 'Try the demo library' }).click();
-  await expect(page.getByRole('heading', { name: 'Demo library' })).toBeVisible();
+  await expect(page.locator('.dig-stage')).toBeVisible();
 });
 
 test('the Records tab groups vinyl tracks by record, several tracks sharing one record', async ({ page }) => {
@@ -17,7 +18,7 @@ test('the Records tab groups vinyl tracks by record, several tracks sharing one 
   expect(Math.max(...trackCounts)).toBeGreaterThan(1);
 
   await page.locator('.record-group .table-wrap button').first().click();
-  await expect(page.getByRole('tab', { name: 'Next track' })).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByRole('tab', { name: 'Dig' })).toHaveAttribute('aria-selected', 'true');
 });
 
 test('pitch range setting is available next to key notation', async ({ page }) => {
@@ -78,9 +79,10 @@ test('the set builder shows a gentle note to flip the record or change it, never
 test('the pitch range and the key notation survive a reload', async ({ page }) => {
   await page.getByLabel('Pitch range').selectOption('8');
   await page.getByLabel('Key notation').selectOption('open-key');
+  await waitForStored(page, 'settings');
 
   await page.reload();
-  await expect(page.getByRole('heading', { name: 'Demo library' })).toBeVisible();
+  await expect(page.locator('.dig-stage')).toBeVisible();
   await expect(page.getByLabel('Pitch range')).toHaveValue('8');
   await expect(page.getByLabel('Key notation')).toHaveValue('open-key');
 });

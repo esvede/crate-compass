@@ -1,6 +1,45 @@
 # Changelog
 
-All notable changes to Crate Compass, grouped by the phase that built them.
+All notable changes to Crate Compass.
+
+## 0.9.0 - crate digging
+
+- **A new main screen, Dig**, and it is where an import lands: the track you click sits in the middle with its key at
+  the one focal size, and everything that fits after it falls into five piles, one per kind of jump (same key, +1 up,
+  +2 boost, relative, -1 down). Each pile stands where that jump sits around the wheel, says in one sentence what the
+  jump does, counts how many of its tracks are in tempo, and shows the edges of the cards under the front one.
+- Flipping a pile is the digging: the mouse wheel, a drag or the arrow keys lift the front card and send it to the
+  back in about 450ms. Hovering a pile fans it open so the cards behind are readable, the card under the pointer lifts
+  and glows in its colour, and clicking one flies it to the middle while the old middle steps back into the trail at
+  the top (one click, or Backspace, to walk back).
+- One tint per kind of jump, on the border, the label, the mark and the glow, with the label always present so colour
+  is never the only carrier. Every one of them measured against both page backgrounds at WCAG AA or better
+  (`scripts/contrast.mjs`, lowest 4.59:1).
+- No lines at rest; one soft line from the middle to the pile under the pointer.
+- A card met for the first time gets a short ring in its colour, and the board keeps a quiet "uncovered" count.
+- Settings that are remembered across reloads (localStorage): which jumps are on, the BPM tolerance, how deep a pile
+  goes, and a Reset. The three counters (matches, in tempo, off tempo) also work as a quick filter.
+- Samples and one-shots (no key, plus a sampler path, a name like SNARE9 or CLAP, a length under 30 seconds or no
+  tempo) are recognised and hidden behind a visible count with a pill to show them.
+- On a phone: the middle on top, one pile at a time, a pill row or a swipe to change kind, a tap on the header to fan
+  it open, and the sliders under a Settings button.
+- Three hints for the first ten seconds, each dismissed by doing the thing it describes, and a "?" to bring them back.
+- `prefers-reduced-motion`: every animation on the screen is off and everything still works.
+
+### Fixes in the same round
+
+- A light and dark toggle on the tab bar (`html[data-theme]`), following the system until you pick, then remembered.
+- 44px touch targets on a phone for every control, including selects, inputs, list rows and the text buttons such as
+  "Clear my data"; at that size a pill's radius is half its height, so the round end stays a true semicircle.
+- The key column in the Report and Records tables took `display: inline-flex` from the shared `.key` class and broke
+  the table rows; that class is now scoped to the key label itself.
+- `text-wrap: pretty` on paragraphs, list items and subheadings, and no width that could break a short line.
+- The "Playlist or tag" filter only matched anything on a Discogs import; it is now shown only when the library
+  actually carries tags.
+- The key wheel is interactive in the same language as the Dig board: hovering a key lights it and fills the list
+  beside it, clicking keeps that list. The arcs between keys are gone: they ran straight over the labels.
+- The repository holds only the product: the old `legacy/` prototype is removed, and `docs/screenshots` holds just the
+  six images the README uses, regenerated this round.
 
 ## Phase 4b - the Signaal look
 

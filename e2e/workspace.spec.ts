@@ -3,10 +3,10 @@ import { expect, test } from '@playwright/test';
 test.beforeEach(async ({ page }) => {
   await page.goto('/');
   await page.getByRole('button', { name: 'Try the demo library' }).click();
-  await expect(page.getByRole('heading', { name: 'Demo library' })).toBeVisible();
+  await expect(page.locator('.dig-stage')).toBeVisible();
 });
 
-test('library view searches and filters, and picking a track opens the next track panel', async ({ page }) => {
+test('library view searches and filters, and picking a track opens the Dig screen', async ({ page }) => {
   await page.getByRole('tab', { name: 'Library' }).click();
   await expect(page.getByText('300 of 300 tracks')).toBeVisible();
 
@@ -21,8 +21,8 @@ test('library view searches and filters, and picking a track opens the next trac
   await expect(page.getByText('300 of 300 tracks')).toBeVisible();
 
   await page.locator('.grid-row.selectable').first().click();
-  await expect(page.getByRole('tab', { name: 'Next track' })).toHaveAttribute('aria-selected', 'true');
-  await expect(page.locator('.next-track h2')).toBeVisible();
+  await expect(page.getByRole('tab', { name: 'Dig' })).toHaveAttribute('aria-selected', 'true');
+  await expect(page.locator('.dig-centre-title')).toBeVisible();
 });
 
 test('next track panel ranks suggestions and the safe-only filter narrows them', async ({ page }) => {

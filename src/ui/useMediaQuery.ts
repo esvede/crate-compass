@@ -1,0 +1,21 @@
+import { useEffect, useState } from 'preact/hooks';
+
+/** True while the media query matches, and it keeps matching as the window is resized. */
+export function useMediaQuery(query: string): boolean {
+  const [matches, setMatches] = useState(() => globalThis.matchMedia?.(query).matches ?? false);
+  useEffect(() => {
+    const list = globalThis.matchMedia?.(query);
+    if (!list) return;
+    setMatches(list.matches);
+    const onChange = (e: MediaQueryListEvent): void => setMatches(e.matches);
+    list.addEventListener('change', onChange);
+    return () => list.removeEventListener('change', onChange);
+  }, [query]);
+  return matches;
+}
+
+/** The phone layout: one pile at a time, 44px touch targets. */
+export const PHONE_QUERY = '(max-width: 700px)';
+
+/** No motion at all: every animation in the app checks this before it runs. */
+export const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)';

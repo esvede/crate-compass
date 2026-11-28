@@ -8,9 +8,10 @@ import { plural } from './format';
 import { Key } from './Key';
 import { EMPTY_FILTERS, filterTracks, isDefaultFilters } from './libraryFilters';
 import type { LibraryFilters } from './libraryFilters';
+import { PHONE_QUERY, useMediaQuery } from './useMediaQuery';
 import { VirtualList } from './VirtualList';
 
-const ROW_HEIGHT = 36;
+
 
 const FLAG_LABELS: Record<TrackFlag, string> = {
   'missing-key': 'No key',
@@ -36,6 +37,9 @@ export function LibraryView(props: {
   onSelect: (id: string) => void;
 }): JSX.Element {
   const { library, notation } = props;
+  // A row has to be at least 44px to be a touch target on a phone, and the virtual list has to
+  // know that height, so it is measured here rather than written down twice.
+  const rowHeight = useMediaQuery(PHONE_QUERY) ? 44 : 36;
   const [filters, setFilters] = useState<LibraryFilters>(EMPTY_FILTERS);
   const patch = (next: Partial<LibraryFilters>): void => setFilters((f) => ({ ...f, ...next }));
 
@@ -49,6 +53,10 @@ export function LibraryView(props: {
     () => ALL_KEYS.map((key) => ({ id: keyId(key), label: formatKey(key, notation) })).sort((a, b) => a.label.localeCompare(b.label)),
     [notation],
   );
+
+  // Only a Discogs collection carries folders as tags today. On every other import this filter
+  // matches nothing whatever you type in it, so it is not offered at all.
+  const hasTags = useMemo(() => library.tracks.some((t) => t.tags.length > 0), [library]);
 
   const filtered = useMemo(() => filterTracks(library.tracks, filters), [library, filters]);
   const bpmMinAboveMax = filters.bpmMin !== undefined && filters.bpmMax !== undefined && filters.bpmMin > filters.bpmMax;
@@ -146,13 +154,15 @@ export function LibraryView(props: {
             ))}
           </select>
         </label>
-        <input
-          type="search"
-          aria-label="Playlist or tag"
-          placeholder="Playlist or tag"
-          value={filters.tag ?? ''}
-          onInput={(e) => patch({ tag: e.currentTarget.value || undefined })}
-        />
+        {hasTags && (
+          <input
+            type="search"
+            aria-label="Playlist or tag"
+            placeholder="Playlist or tag"
+            value={filters.tag ?? ''}
+            onInput={(e) => patch({ tag: e.currentTarget.value || undefined })}
+          />
+        )}
         {!isDefaultFilters(filters) && (
           <button type="button" class="link" onClick={() => setFilters(EMPTY_FILTERS)}>
             Clear filters
@@ -195,7 +205,7 @@ export function LibraryView(props: {
           <VirtualList
             className="library-body"
             items={filtered}
-            rowHeight={ROW_HEIGHT}
+            rowHeight={rowHeight}
             getKey={(t) => t.id}
             renderRow={(t: Track) => (
               <button

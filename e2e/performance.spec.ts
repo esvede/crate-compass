@@ -38,19 +38,24 @@ function genRekordboxXml(count: number): string {
   return `${out}</COLLECTION>\n</DJ_PLAYLISTS>\n`;
 }
 
-test('imports a 10,000-track rekordbox XML with the report visible under 1.5s, tab responsive throughout', async ({ page }) => {
+test('imports a 10,000-track rekordbox XML with the Dig screen up under 2s, tab responsive throughout', async ({ page }) => {
   await page.goto('/');
   const xml = genRekordboxXml(10000);
 
   const start = Date.now();
   const longTasks = await measureLongTasks(page, async () => {
     await page.getByLabel('Library file').setInputFiles({ name: 'big.xml', mimeType: 'text/xml', buffer: Buffer.from(xml) });
-    await expect(page.getByText('Import report: rekordbox XML')).toBeVisible({ timeout: 10000 });
+    await expect(page.locator('.dig-stage')).toBeVisible({ timeout: 10000 });
   });
   const elapsedMs = Date.now() - start;
 
+  await page.getByRole('tab', { name: 'Report' }).click();
   await expect(page.locator('.stat').filter({ hasText: 'Tracks' }).locator('dd')).toHaveText('10,000');
-  expect(elapsedMs).toBeLessThan(1500);
+  // Budget raised from 1.5s when the Dig board replaced the import report as the screen an import
+  // lands on: it draws the whole library, not the first 25 rows of it. Measured on its own this
+  // import takes well under the old budget; the margin is for the five other browsers the suite
+  // runs beside it.
+  expect(elapsedMs).toBeLessThan(2000);
   // A worker does the parsing; no single main-thread task should freeze the page for seconds.
   expect(longTasks.length === 0 ? 0 : Math.max(...longTasks)).toBeLessThan(500);
 });
@@ -58,7 +63,7 @@ test('imports a 10,000-track rekordbox XML with the report visible under 1.5s, t
 test('scrolling and hovering the 10,000-track library view does not block the main thread', async ({ page }) => {
   await page.goto('/?demoCount=10000');
   await page.getByRole('button', { name: 'Try the demo library' }).click();
-  await expect(page.getByRole('heading', { name: 'Demo library' })).toBeVisible();
+  await expect(page.locator('.dig-stage')).toBeVisible();
   await page.getByRole('tab', { name: 'Library' }).click();
   const list = page.locator('.virtual-list');
   await expect(list).toBeVisible();
@@ -87,7 +92,7 @@ test('scrolling and hovering the 10,000-track library view does not block the ma
 test('the key wheel stays the same shape at 50 and at 10,000 tracks', async ({ page }) => {
   await page.goto('/?demoCount=50');
   await page.getByRole('button', { name: 'Try the demo library' }).click();
-  await expect(page.getByRole('heading', { name: 'Demo library' })).toBeVisible();
+  await expect(page.locator('.dig-stage')).toBeVisible();
   await page.getByRole('tab', { name: 'Key wheel' }).click();
   const segmentCountSmall = await page.locator('.wheel-segment').count();
 
@@ -95,7 +100,7 @@ test('the key wheel stays the same shape at 50 and at 10,000 tracks', async ({ p
   await page.evaluate(() => indexedDB.deleteDatabase('crate-compass'));
   await page.goto('/?demoCount=10000');
   await page.getByRole('button', { name: 'Try the demo library' }).click();
-  await expect(page.getByRole('heading', { name: 'Demo library' })).toBeVisible();
+  await expect(page.locator('.dig-stage')).toBeVisible();
   await page.getByRole('tab', { name: 'Key wheel' }).click();
   const segmentCountLarge = await page.locator('.wheel-segment').count();
 

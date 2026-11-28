@@ -1,0 +1,890 @@
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
+import type { JSX } from 'preact';
+import { formatKey } from '../core/keys';
+import type { KeyNotation } from '../core/keys';
+import {
+  ALL_KIND_IDS,
+  ALL_PER_PILE,
+  ANY_TOLERANCE,
+  buildPiles,
+  isInTempo,
+  isSampleTrack,
+  JUMP_KINDS,
+} from '../core/dig';
+import type { DigCard, JumpKindId, Pile, TempoFilter, TempoFit } from '../core/dig';
+import type { Library, Track } from '../core/types';
+import { plural } from './format';
+import { DEFAULT_DIG_SETTINGS, loadDigSettings, saveDigSettings } from './digSettings';
+import type { DigSettings } from './digSettings';
+import { KeyGlyph } from './Key';
+import { PHONE_QUERY, REDUCED_MOTION_QUERY, useMediaQuery } from './useMediaQuery';
+import { VirtualList } from './VirtualList';
+
+/**
+ * The Dig screen: one track in the middle, and everything that fits after it in five piles, one per
+ * kind of jump, each on the spot of that jump around the wheel. Flipping a pile is digging through
+ * a crate; clicking a card makes it the new middle and the old one steps back into the trail.
+ *
+ * Where a pile sits and which way it opens are one decision, taken here once:
+ *
+ *     down     same      up        row 1: down, same, up
+ *               centre             row 2: the centre, in the middle column
+ *     relative           boost     row 3: relative, boost
+ *
+ * Clockwise from the top that is same, up, boost, relative, down: the order of the jumps around the
+ * wheel. Every pile but "same" fans downward into a cell that is deliberately left empty, so a fan
+ * never covers the centre or another pile; "same" fans upward for the same reason.
+ */
+
+interface Place {
+  row: number;
+  column: number;
+  /** 1: the pile opens downward and its header sits above it. -1: the other way round. */
+  direction: 1 | -1;
+  justify: 'start' | 'center' | 'end';
+}
+
+const PLACES: Record<JumpKindId, Place> = {
+  down: { row: 1, column: 1, direction: 1, justify: 'end' },
+  same: { row: 1, column: 2, direction: -1, justify: 'center' },
+  up: { row: 1, column: 3, direction: 1, justify: 'start' },
+  relative: { row: 3, column: 1, direction: 1, justify: 'end' },
+  boost: { row: 3, column: 3, direction: 1, justify: 'start' },
+};
+
+/** Cards in a pile at rest, and in a fanned-open pile. Deeper ones are there but not drawn. */
+const VISIBLE_STACKED = 7;
+const VISIBLE_FANNED = 5;
+/** How far apart the cards sit when a pile is fanned open, in px. */
+const FAN_STEP = 30;
+const FLIP_MS = 450;
+const SPRING = 'cubic-bezier(.2,.8,.2,1)';
+
+function cardTransform(depth: number, fanned: boolean, direction: number): string {
+  if (fanned) return `translate(0px, ${(depth * FAN_STEP * direction).toFixed(1)}px)`;
+  const tilt = depth === 0 ? 0 : ((depth * 37) % 5) - 2;
+  return `translate(${(depth * 1.5).toFixed(1)}px, ${(depth * 4 * direction).toFixed(1)}px) rotate(${tilt}deg) scale(${(1 - depth * 0.014).toFixed(3)})`;
+}
+
+function tempoText(fit: TempoFit): string {
+  if (fit.delta === null) return 'no BPM';
+  if (fit.mode === 'out') return `${fit.delta > 0 ? '+' : ''}${fit.delta} off`;
+  if (fit.mode === 'half') return 'half time';
+  if (fit.mode === 'double') return 'double time';
+  return fit.delta === 0 ? 'same tempo' : `${fit.delta > 0 ? '+' : ''}${fit.delta} BPM`;
+}
+
+const HINTS = [
+  'Click any track in the list. It lands in the middle, and five piles grow around it, one per jump on the wheel.',
+  'Scroll, drag or use the arrow keys on a pile to flip through it like records in a bin. Hover it to fan it open.',
+  'Click a card to make it the new middle. The trail at the top takes you back, and so does Backspace.',
+];
+
+export function DigView(props: {
+  library: Library;
+  notation: KeyNotation;
+  selectedId: string | null;
+  onSelect: (id: string) => void;
+}): JSX.Element {
+  const { library, notation } = props;
+  const phone = useMediaQuery(PHONE_QUERY);
+  const reduced = useMediaQuery(REDUCED_MOTION_QUERY);
+
+  const [settings, setSettings] = useState<DigSettings>(loadDigSettings);
+  const [tempoFilter, setTempoFilter] = useState<TempoFilter>('all');
+  const [search, setSearch] = useState('');
+  const [showSamples, setShowSamples] = useState(false);
+  const [trail, setTrail] = useState<string[]>(() => (props.selectedId === null ? [] : [props.selectedId]));
+  const [offsets, setOffsets] = useState<Record<string, number>>({});
+  const [fanned, setFanned] = useState<JumpKindId | null>(null);
+  const [activeKind, setActiveKind] = useState<JumpKindId>('same');
+  const [uncovered, setUncovered] = useState<ReadonlySet<string>>(() => new Set<string>());
+  const [justFound, setJustFound] = useState<string | null>(null);
+  const ringTimer = useRef<number | null>(null);
+  const [hintsShown, setHintsShown] = useState<readonly number[]>([0]);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+
+  const stageRef = useRef<HTMLDivElement>(null);
+  const centreRef = useRef<HTMLDivElement>(null);
+  const lineRef = useRef<SVGPathElement>(null);
+  /** The card that is on its way to the centre, so the arrival can be animated after the render. */
+  const flight = useRef<{ from: DOMRect; title: string; kind: JumpKindId; oldTitle: DOMRect | null; oldText: string } | null>(null);
+
+  const currentId = trail.length > 0 ? (trail[trail.length - 1] as string) : null;
+  const byId = useMemo(() => new Map(library.tracks.map((t) => [t.id, t])), [library]);
+  const current = currentId === null ? null : (byId.get(currentId) ?? null);
+
+  // A track picked on another tab (the library list, the records view) starts a dig here.
+  useEffect(() => {
+    if (props.selectedId === null || props.selectedId === currentId) return;
+    setTrail((t) => (t.includes(props.selectedId as string) ? t : [...t, props.selectedId as string]));
+  }, [props.selectedId]);
+
+  const samples = useMemo(() => library.tracks.filter(isSampleTrack), [library]);
+  const sampleIds = useMemo(() => new Set(samples.map((t) => t.id)), [samples]);
+
+  const listed = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return library.tracks.filter((t) => {
+      if (!showSamples && sampleIds.has(t.id)) return false;
+      if (q !== '' && !t.title.toLowerCase().includes(q) && !t.artist.toLowerCase().includes(q)) return false;
+      return true;
+    });
+  }, [library, search, showSamples, sampleIds]);
+
+  const kinds = useMemo(
+    () => (phone ? ALL_KIND_IDS.filter((id) => settings.kinds.includes(id) && id === activeKind) : settings.kinds),
+    [phone, settings.kinds, activeKind],
+  );
+
+  const piles = useMemo(
+    () => buildPiles(current, library.tracks, { kinds, tolerance: settings.tolerance, maxPerPile: settings.maxPerPile, tempoFilter }),
+    [current, library, kinds, settings.tolerance, settings.maxPerPile, tempoFilter],
+  );
+
+  // The counters are about the whole hand, not about the pile that happens to be on screen on a
+  // phone, so they are counted over every kind the DJ left switched on.
+  const allPiles = useMemo(
+    () =>
+      phone
+        ? buildPiles(current, library.tracks, {
+            kinds: settings.kinds,
+            tolerance: settings.tolerance,
+            maxPerPile: settings.maxPerPile,
+            tempoFilter,
+          })
+        : piles,
+    [phone, piles, current, library, settings, tempoFilter],
+  );
+  const totals = useMemo(
+    () => ({
+      all: allPiles.reduce((sum, p) => sum + p.all.length, 0),
+      in: allPiles.reduce((sum, p) => sum + p.inTempo.length, 0),
+      off: allPiles.reduce((sum, p) => sum + p.offTempo.length, 0),
+    }),
+    [allPiles],
+  );
+
+  const update = (next: DigSettings): void => {
+    setSettings(next);
+    saveDigSettings(next);
+    if (!next.kinds.includes(activeKind)) setActiveKind(next.kinds[0] as JumpKindId);
+  };
+
+  const uncover = (id: string): void => {
+    if (uncovered.has(id)) return;
+    setUncovered((seen) => {
+      if (seen.has(id)) return seen;
+      const next = new Set(seen);
+      next.add(id);
+      return next;
+    });
+    // The short ring that says "you had not met this one yet": a class that clears itself.
+    setJustFound(id);
+    if (ringTimer.current !== null) clearTimeout(ringTimer.current);
+    ringTimer.current = setTimeout(() => setJustFound(null), 950) as unknown as number;
+  };
+
+  useEffect(
+    () => () => {
+      if (ringTimer.current !== null) clearTimeout(ringTimer.current);
+    },
+    [],
+  );
+
+  const dismissHint = (index: number): void => setHintsShown((shown) => shown.filter((n) => n !== index));
+
+  const dig = (track: Track, fromCard: HTMLElement | null, kind: JumpKindId | null): void => {
+    if (track.id === currentId) return;
+    if (fromCard && kind && !reduced) {
+      const title = centreRef.current?.querySelector('.dig-centre-title');
+      flight.current = {
+        from: fromCard.getBoundingClientRect(),
+        title: track.title,
+        kind,
+        oldTitle: title ? title.getBoundingClientRect() : null,
+        oldText: title?.textContent ?? '',
+      };
+    }
+    setTrail((t) => [...t, track.id]);
+    setOffsets({});
+    setFanned(null);
+    uncover(track.id);
+    props.onSelect(track.id);
+    setHintsShown((shown) => (shown.includes(0) ? [1, 2] : shown.filter((n) => n !== 2)));
+  };
+
+  const goBackTo = (index: number): void => {
+    if (index < 0 || index >= trail.length) return;
+    setTrail((t) => t.slice(0, index + 1));
+    setOffsets({});
+    setFanned(null);
+    const id = trail[index];
+    if (id !== undefined) props.onSelect(id);
+  };
+
+  const flip = (pile: Pile, direction: number): void => {
+    const size = pile.shown.length;
+    if (size < 2) return;
+    const before = ((offsets[pile.kind.id] ?? 0) % size + size) % size;
+    const movingDepth = direction > 0 ? 0 : size - 1;
+    const movingCard = pile.shown[(movingDepth + before) % size];
+    setOffsets((o) => ({ ...o, [pile.kind.id]: (o[pile.kind.id] ?? 0) + direction }));
+    const landing = pile.shown[((direction > 0 ? 1 : size - 1) + before) % size];
+    if (landing) uncover(landing.track.id);
+    if (!movingCard || reduced) return;
+    const place = PLACES[pile.kind.id];
+    const dir = phone ? 1 : place.direction;
+    const open = fanned === pile.kind.id;
+    const node = stageRef.current?.querySelector<HTMLElement>(
+      `[data-pile="${pile.kind.id}"] [data-card="${CSS.escape(movingCard.track.id)}"]`,
+    );
+    if (!node) return;
+    const from = cardTransform(movingDepth, open, dir);
+    const to = cardTransform(direction > 0 ? size - 1 : 0, open, dir);
+    const lift = -dir * (open ? 24 : 44);
+    node.animate(
+      [
+        { transform: from, offset: 0 },
+        { transform: `translate(${direction > 0 ? 18 : -18}px, ${lift}px) rotate(${direction > 0 ? 5 : -5}deg) scale(1.05)`, offset: 0.45 },
+        { transform: to, offset: 1 },
+      ],
+      { duration: FLIP_MS, easing: SPRING },
+    );
+    dismissHint(1);
+  };
+
+  // The line from the centre to the pile under the pointer: one soft line, and none at rest.
+  useLayoutEffect(() => {
+    const path = lineRef.current;
+    const stage = stageRef.current;
+    const centre = centreRef.current;
+    if (!path || !stage || !centre) return;
+    const pile = fanned === null ? null : stage.querySelector(`[data-pile="${fanned}"]`);
+    if (!pile || phone) {
+      path.removeAttribute('d');
+      return;
+    }
+    const base = stage.getBoundingClientRect();
+    const c = centre.getBoundingClientRect();
+    const p = pile.getBoundingClientRect();
+    const cx = c.left - base.left + c.width / 2;
+    const cy = c.top - base.top + c.height / 2;
+    const px = p.left - base.left + p.width / 2;
+    const py = p.top - base.top + p.height / 2;
+    const dx = px - cx;
+    const dy = py - cy;
+    const length = Math.hypot(dx, dy) || 1;
+    const start = Math.min(length * 0.4, 150);
+    const end = Math.max(start, length - Math.min(p.width, p.height) * 0.62);
+    path.setAttribute(
+      'd',
+      `M${(cx + (dx / length) * start).toFixed(1)} ${(cy + (dy / length) * start).toFixed(1)} L${(cx + (dx / length) * end).toFixed(1)} ${(cy + (dy / length) * end).toFixed(1)}`,
+    );
+    path.style.setProperty('--kind-colour', `var(--kind-${fanned})`);
+  }, [fanned, phone, currentId, piles]);
+
+  // The card that was clicked flies to the centre, and the title it replaces flies to the trail.
+  useLayoutEffect(() => {
+    const plan = flight.current;
+    flight.current = null;
+    if (!plan || reduced) return;
+    const target = centreRef.current?.querySelector<HTMLElement>('.dig-centre-title');
+    if (!target) return;
+    const to = target.getBoundingClientRect();
+    const ghost = document.createElement('div');
+    ghost.className = 'dig-flyer';
+    ghost.textContent = plan.title;
+    ghost.style.setProperty('--kind-colour', `var(--kind-${plan.kind})`);
+    Object.assign(ghost.style, {
+      left: `${plan.from.left}px`,
+      top: `${plan.from.top}px`,
+      width: `${plan.from.width}px`,
+      height: `${plan.from.height}px`,
+    });
+    document.body.appendChild(ghost);
+    target.style.opacity = '0';
+    const scaleY = Math.max(0.5, Math.min(4, to.height / plan.from.height));
+    const run = ghost.animate(
+      [
+        { transform: 'none', opacity: 1 },
+        {
+          transform: `translate(${to.left - plan.from.left}px, ${to.top - plan.from.top}px) scale(${(to.width / plan.from.width).toFixed(3)}, ${scaleY.toFixed(3)})`,
+          opacity: 0,
+        },
+      ],
+      { duration: 420, easing: SPRING, fill: 'forwards' },
+    );
+    run.addEventListener('finish', () => {
+      ghost.remove();
+      target.style.opacity = '';
+    });
+
+    // And the title it replaced steps back into the trail, so the route is seen to grow.
+    const crumbs = stageRef.current?.parentElement?.querySelectorAll('.dig-crumb');
+    const landing = crumbs === undefined ? null : crumbs[crumbs.length - 2];
+    if (!plan.oldTitle || !landing) return;
+    const seat = landing.getBoundingClientRect();
+    const back = document.createElement('div');
+    back.className = 'dig-flyer bare';
+    back.textContent = plan.oldText;
+    Object.assign(back.style, {
+      left: `${plan.oldTitle.left}px`,
+      top: `${plan.oldTitle.top}px`,
+      width: `${plan.oldTitle.width}px`,
+      height: `${plan.oldTitle.height}px`,
+    });
+    document.body.appendChild(back);
+    back
+      .animate(
+        [
+          { transform: 'none', opacity: 0.9 },
+          {
+            transform: `translate(${seat.left - plan.oldTitle.left}px, ${seat.top - plan.oldTitle.top}px) scale(${(seat.width / plan.oldTitle.width).toFixed(3)}, ${(seat.height / plan.oldTitle.height).toFixed(3)})`,
+            opacity: 0,
+          },
+        ],
+        { duration: 380, easing: 'cubic-bezier(.4,0,.2,1)', fill: 'forwards' },
+      )
+      .addEventListener('finish', () => back.remove());
+  });
+
+  // Backspace walks back up the trail, wherever the focus is as long as it is not in a text field.
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent): void => {
+      const tag = (e.target as HTMLElement | null)?.tagName?.toLowerCase();
+      if (tag === 'input' || tag === 'select' || tag === 'textarea') return;
+      if (e.key === 'Backspace' && trail.length > 1) {
+        e.preventDefault();
+        goBackTo(trail.length - 2);
+      }
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [trail]);
+
+  const onKindKey = (e: KeyboardEvent, pile: Pile): void => {
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      flip(pile, e.key === 'ArrowDown' ? 1 : -1);
+      return;
+    }
+    if (e.key === 'Enter' || e.key === ' ') {
+      const size = pile.shown.length;
+      if (size === 0) return;
+      e.preventDefault();
+      const front = pile.shown[(((offsets[pile.kind.id] ?? 0) % size) + size) % size];
+      const node = (e.currentTarget as HTMLElement).querySelector<HTMLElement>(`[data-card="${CSS.escape(front?.track.id ?? '')}"]`);
+      if (front) dig(front.track, node, pile.kind.id);
+    }
+  };
+
+  const activeIndex = settings.kinds.indexOf(activeKind);
+  const stepKind = (step: number): void => {
+    const list = settings.kinds;
+    if (list.length === 0) return;
+    setActiveKind(list[(activeIndex + step + list.length) % list.length] as JumpKindId);
+  };
+
+  return (
+    <section class="dig">
+      <div class="dig-library">
+        <label class="dig-search">
+          <span class="visually-hidden">Search title or artist</span>
+          <input
+            type="search"
+            aria-label="Search title or artist"
+            placeholder="Search title or artist"
+            value={search}
+            onInput={(e) => setSearch(e.currentTarget.value)}
+          />
+        </label>
+        <div class="dig-list-head">
+          {samples.length > 0 && (
+            <button
+              type="button"
+              class={showSamples ? 'pill on' : 'pill'}
+              aria-pressed={showSamples}
+              onClick={() => setShowSamples((v) => !v)}
+            >
+              Samples {samples.length}
+            </button>
+          )}
+          <p class="muted dig-count">
+            <b class="num">{listed.length.toLocaleString('en')}</b> of {library.tracks.length.toLocaleString('en')}
+          </p>
+        </div>
+        {listed.length === 0 ? (
+          <p class="muted">
+            Nothing here. {search.trim() === '' ? 'The crate is empty.' : `No title or artist contains "${search.trim()}".`}
+          </p>
+        ) : (
+          <VirtualList
+            className="dig-rows"
+            items={listed}
+            rowHeight={phone ? 52 : 44}
+            getKey={(t) => t.id}
+            renderRow={(t: Track) =>
+              // Called, not nested as an element: the virtual list clones the row to attach its own
+              // ref and key handling, and a ref on a function component would not reach the button.
+              digRow({
+                track: t,
+                notation,
+                current: t.id === currentId,
+                kind: kindOf(current, t, piles),
+                uncovered: uncovered.has(t.id),
+                onPick: () => dig(t, null, null),
+              })
+            }
+          />
+        )}
+      </div>
+
+      <div class="dig-board">
+        {hintsShown.length > 0 && (
+          <div class="dig-hints">
+            {hintsShown.map((n) => (
+              <div class="dig-hint" key={n}>
+                <span class="num dig-hint-n">{n + 1}</span>
+                <p>{HINTS[n]}</p>
+                <button type="button" class="link" aria-label={`Dismiss hint ${n + 1}`} onClick={() => dismissHint(n)}>
+                  Hide
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
+
+        <nav class="dig-trail" aria-label="Dig trail">
+          <span class="dig-trail-label num">trail {trail.length > 0 ? trail.length : ''}</span>
+          {trail.length === 0 ? (
+            <span class="muted">your dig route grows here</span>
+          ) : (
+            trail.map((id, i) => {
+              const t = byId.get(id);
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  class={i === trail.length - 1 ? 'dig-crumb here' : 'dig-crumb'}
+                  onClick={() => goBackTo(i)}
+                >
+                  {t ? `${t.key ? `${formatKey(t.key, notation)} ` : ''}${t.title}` : id}
+                </button>
+              );
+            })
+          )}
+          {trail.length > 1 && (
+            <button type="button" class="pill dig-back" onClick={() => goBackTo(trail.length - 2)}>
+              Back <span class="kbd">Bksp</span>
+            </button>
+          )}
+          <button type="button" class="pill dig-help" onClick={() => setHintsShown(hintsShown.length > 0 ? [] : [0, 1, 2])}>
+            ?<span class="visually-hidden"> Show the three hints</span>
+          </button>
+        </nav>
+
+        <div class="dig-bar">
+          <div class="dig-kinds" role="group" aria-label="Kinds of jump">
+            {JUMP_KINDS.filter((k) => !phone || settings.kinds.includes(k.id)).map((k) => {
+              const on = settings.kinds.includes(k.id);
+              const pressed = phone ? activeKind === k.id : on;
+              const count = allPiles.find((p) => p.kind.id === k.id)?.all.length;
+              return (
+                <button
+                  key={k.id}
+                  type="button"
+                  // On a phone the row picks which pile is on screen, so a pill that is not the
+                  // active one is simply not chosen: only the desktop row strikes a kind out.
+                  class={`pill kind ${pressed ? 'on' : phone ? '' : 'off'}`}
+                  data-kind={k.id}
+                  aria-pressed={pressed}
+                  title={current?.key ? k.why(current.key) : k.name}
+                  onClick={() => {
+                    if (phone) {
+                      setActiveKind(k.id);
+                      return;
+                    }
+                    const next = on ? settings.kinds.filter((id) => id !== k.id) : ALL_KIND_IDS.filter((id) => id === k.id || settings.kinds.includes(id));
+                    if (next.length === 0) return;
+                    update({ ...settings, kinds: [...next] });
+                  }}
+                >
+                  <span class="kind-mark num" aria-hidden="true">
+                    {k.tag}
+                  </span>
+                  {k.name}
+                  {count !== undefined && <span class="num kind-count">{count}</span>}
+                </button>
+              );
+            })}
+          </div>
+          {phone && (
+            <button type="button" class="pill" aria-expanded={settingsOpen} onClick={() => setSettingsOpen((v) => !v)}>
+              Settings
+            </button>
+          )}
+          {(!phone || settingsOpen) && (
+            <div class="dig-settings">
+              {phone && (
+                <div class="dig-kinds" role="group" aria-label="Show kinds">
+                  {JUMP_KINDS.map((k) => {
+                    const on = settings.kinds.includes(k.id);
+                    return (
+                      <button
+                        key={k.id}
+                        type="button"
+                        class={`pill kind ${on ? 'on' : 'off'}`}
+                        data-kind={k.id}
+                        aria-pressed={on}
+                        onClick={() => {
+                          const next = on
+                            ? settings.kinds.filter((id) => id !== k.id)
+                            : ALL_KIND_IDS.filter((id) => id === k.id || settings.kinds.includes(id));
+                          if (next.length === 0) return;
+                          update({ ...settings, kinds: [...next] });
+                        }}
+                      >
+                        {k.name}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+              <label class="dig-slider">
+                tempo
+                <input
+                  type="range"
+                  min={0}
+                  max={ANY_TOLERANCE}
+                  step={1}
+                  aria-label="BPM tolerance"
+                  value={settings.tolerance}
+                  onInput={(e) => update({ ...settings, tolerance: Number(e.currentTarget.value) })}
+                />
+                <b class="num">{settings.tolerance >= ANY_TOLERANCE ? 'any' : `+/-${settings.tolerance}`}</b>
+              </label>
+              <label class="dig-slider">
+                per pile
+                <input
+                  type="range"
+                  min={2}
+                  max={ALL_PER_PILE}
+                  step={1}
+                  aria-label="Maximum per pile"
+                  value={settings.maxPerPile}
+                  onInput={(e) => update({ ...settings, maxPerPile: Number(e.currentTarget.value) })}
+                />
+                <b class="num">{settings.maxPerPile >= ALL_PER_PILE ? 'all' : settings.maxPerPile}</b>
+              </label>
+              <button
+                type="button"
+                class="pill"
+                onClick={() => {
+                  update({ ...DEFAULT_DIG_SETTINGS, kinds: [...ALL_KIND_IDS] });
+                  setTempoFilter('all');
+                }}
+              >
+                Reset
+              </button>
+            </div>
+          )}
+        </div>
+
+        <div class="dig-counters" role="group" aria-label="Counters">
+          {(['all', 'in', 'off'] as const).map((id) => (
+            <button
+              key={id}
+              type="button"
+              class={tempoFilter === id ? 'dig-counter on' : 'dig-counter'}
+              aria-pressed={tempoFilter === id}
+              onClick={() => setTempoFilter(tempoFilter === id ? 'all' : id)}
+            >
+              <b class="num">{totals[id].toLocaleString('en')}</b> {id === 'all' ? 'matches' : id === 'in' ? 'in tempo' : 'off tempo'}
+            </button>
+          ))}
+          <span class="muted dig-counter-note">a counter is also a quick filter</span>
+          <span class="muted dig-uncovered">
+            <b class="num">{uncovered.size}</b> uncovered
+          </span>
+        </div>
+
+        <div class="dig-stage" ref={stageRef} data-phone={phone ? 'yes' : 'no'}>
+          <svg class="dig-lines" aria-hidden="true">
+            <path ref={lineRef} class="dig-line" />
+          </svg>
+
+          <div class="dig-centre" ref={centreRef}>
+            {current === null ? (
+              <p class="dig-centre-empty">
+                <b>Pick any track in the list.</b> It lands here, and five piles grow around it, one per jump on the wheel.
+              </p>
+            ) : (
+              <>
+                <p class="dig-eyebrow num">digging from</p>
+                <div class={current.key ? 'dig-centre-key' : 'dig-centre-key none'}>
+                  {current.key && <KeyGlyph keyCode={current.key} />}
+                  <span class="num">{current.key ? formatKey(current.key, notation) : 'no key'}</span>
+                </div>
+                <p class="dig-centre-sub num">{current.key ? formatKey(current.key, 'musical') : 'nothing to match on'}</p>
+                <h2 class="dig-centre-title">{current.title}</h2>
+                <p class="dig-centre-artist">{current.artist}</p>
+                <p class="dig-centre-bpm num">
+                  <b>{current.bpm ?? '-'}</b> BPM{current.genre === undefined ? '' : ` ${current.genre}`}
+                </p>
+              </>
+            )}
+          </div>
+
+          {piles.map((pile) => (
+            <PileView
+              key={pile.kind.id}
+              pile={pile}
+              notation={notation}
+              phone={phone}
+              hasCurrent={current !== null}
+              hasKey={current?.key !== undefined}
+              offset={offsets[pile.kind.id] ?? 0}
+              fanned={fanned === pile.kind.id}
+              uncovered={uncovered}
+              justFound={justFound}
+              onFan={(open) => setFanned(open ? pile.kind.id : null)}
+              onFlip={(direction) => flip(pile, direction)}
+              onPick={(card, node) => dig(card.track, node, pile.kind.id)}
+              onUncover={uncover}
+              onKeyDown={(e) => onKindKey(e, pile)}
+              onSwipe={stepKind}
+            />
+          ))}
+
+          {phone && settings.kinds.length > 1 && (
+            <div class="dig-dots" aria-hidden="true">
+              {settings.kinds.map((id) => (
+                <i key={id} class={id === activeKind ? 'on' : ''} />
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/** Which pile a library row belongs to right now, so the row can carry the same colour and label. */
+function kindOf(current: Track | null, track: Track, piles: readonly Pile[]): Pile['kind'] | null {
+  if (!current || current.id === track.id) return null;
+  for (const pile of piles) if (pile.all.some((c) => c.track.id === track.id)) return pile.kind;
+  return null;
+}
+
+function digRow(props: {
+  track: Track;
+  notation: KeyNotation;
+  current: boolean;
+  kind: Pile['kind'] | null;
+  uncovered: boolean;
+  onPick: () => void;
+}): JSX.Element {
+  const { track, kind } = props;
+  const classes = ['dig-row'];
+  if (props.current) classes.push('current');
+  if (kind) classes.push('related');
+  return (
+    <button type="button" class={classes.join(' ')} data-kind={kind?.id} onClick={props.onPick}>
+      <span class="dig-row-main">
+        <span class="ellipsis dig-row-title">
+          {track.title}
+          {kind && <span class="num dig-row-tag">{kind.tag}</span>}
+          {props.uncovered && !props.current && <span class="dig-row-dot" title="uncovered" />}
+        </span>
+        <span class="ellipsis muted dig-row-artist">{track.artist}</span>
+      </span>
+      <span class="num dig-row-bpm">{track.bpm ?? '-'}</span>
+      <span class="dig-row-key">
+        {track.key ? (
+          <>
+            <KeyGlyph keyCode={track.key} />
+            <b class="num">{formatKey(track.key, props.notation)}</b>
+          </>
+        ) : (
+          <span class="muted num">-</span>
+        )}
+      </span>
+    </button>
+  );
+}
+
+function PileView(props: {
+  pile: Pile;
+  notation: KeyNotation;
+  phone: boolean;
+  hasCurrent: boolean;
+  hasKey: boolean;
+  offset: number;
+  fanned: boolean;
+  uncovered: ReadonlySet<string>;
+  justFound: string | null;
+  onFan: (open: boolean) => void;
+  onFlip: (direction: number) => void;
+  onPick: (card: DigCard, node: HTMLElement | null) => void;
+  onUncover: (id: string) => void;
+  onKeyDown: (e: KeyboardEvent) => void;
+  onSwipe: (step: number) => void;
+}): JSX.Element {
+  const { pile, offset } = props;
+  const place = PLACES[pile.kind.id];
+  const direction = props.phone ? 1 : place.direction;
+  const open = props.fanned;
+  const size = pile.shown.length;
+  const drag = useRef({ active: false, moved: false, x: 0, y: 0, taken: 0 });
+
+  const visible = Math.min(size, open ? VISIBLE_FANNED : VISIBLE_STACKED);
+  const deeper = size - visible + pile.hidden;
+
+  const style: Record<string, string | number> = props.phone
+    ? { '--kind-colour': `var(--kind-${pile.kind.id})` }
+    : {
+        gridRow: place.row,
+        gridColumn: place.column,
+        justifySelf: place.justify,
+        alignSelf: place.row === 1 ? 'end' : place.row === 3 ? 'start' : 'center',
+        '--kind-colour': `var(--kind-${pile.kind.id})`,
+      };
+
+  const header = (
+    <div class="dig-pile-head">
+      <span class="dig-pile-name">{pile.kind.name}</span>
+      <span class="num dig-pile-key">{pile.key ? formatKey(pile.key, props.notation) : ''}</span>
+      <span class="num dig-pile-count">
+        {props.hasKey ? (
+          <>
+            <b>{pile.inTempo.length}</b> in tempo of {pile.all.length}
+          </>
+        ) : (
+          'waiting for a track'
+        )}
+      </span>
+      <p class="dig-pile-why">{pile.key ? pile.kind.why(pile.key) : ''}</p>
+    </div>
+  );
+
+  const body = (
+    <div class="dig-pile-cards">
+      {size === 0 && (
+        <p class="dig-pile-empty">
+          {!props.hasCurrent
+            ? pile.kind.name
+            : !props.hasKey
+              ? 'this track has no key'
+              : pile.all.length === 0
+                ? `nothing in ${pile.key ? formatKey(pile.key, props.notation) : 'this key'}`
+                : 'nothing left after the filter'}
+        </p>
+      )}
+      {pile.shown.map((card, i) => {
+        const depth = ((i - offset) % size + size) % size;
+        const classes = ['dig-card'];
+        if (depth === 0) classes.push('front');
+        if (depth >= (open ? VISIBLE_FANNED : VISIBLE_STACKED)) classes.push('deep');
+        if (!isInTempo(card.tempo)) classes.push('off-tempo');
+        if (!props.uncovered.has(card.track.id)) classes.push('unseen');
+        if (props.justFound === card.track.id) classes.push('found');
+        return (
+          <button
+            key={card.track.id}
+            type="button"
+            data-card={card.track.id}
+            class={classes.join(' ')}
+            style={{ transform: cardTransform(depth, open, direction), zIndex: open && direction === 1 ? depth + 1 : size - depth }}
+            tabIndex={-1}
+            onMouseEnter={() => {
+              if (open) props.onUncover(card.track.id);
+            }}
+            onClick={(e) => {
+              if (drag.current.moved) return;
+              props.onPick(card, e.currentTarget as HTMLElement);
+            }}
+          >
+            <span class="dig-card-in">
+              <span class="ellipsis dig-card-title">{card.track.title}</span>
+              <span class="ellipsis muted dig-card-artist">{card.track.artist}</span>
+              <span class="dig-card-foot num">
+                <span>{card.track.bpm ?? '-'} BPM</span>
+                <span class={isInTempo(card.tempo) ? 'dig-card-tempo' : 'dig-card-tempo off'}>{tempoText(card.tempo)}</span>
+              </span>
+            </span>
+          </button>
+        );
+      })}
+      {deeper > 0 && <span class="dig-deeper num">+{deeper} deeper, keep flipping</span>}
+    </div>
+  );
+
+  return (
+    <div
+      class={`dig-pile${open ? ' fanned' : ''}${direction === -1 ? ' upward' : ''}`}
+      data-pile={pile.kind.id}
+      style={style}
+      tabIndex={0}
+      role="group"
+      aria-label={`${pile.kind.name}${pile.key ? `, ${formatKey(pile.key, props.notation)}` : ''}, ${size} ${plural(size, 'card')}`}
+      onMouseEnter={() => props.onFan(true)}
+      onMouseLeave={() => props.onFan(false)}
+      onFocus={() => props.onFan(true)}
+      onBlur={(e) => {
+        if (!(e.currentTarget as HTMLElement).contains(e.relatedTarget as Node | null)) props.onFan(false);
+      }}
+      onKeyDown={props.onKeyDown}
+      onWheel={(e) => {
+        if (size < 2) return;
+        e.preventDefault();
+        props.onFlip(Math.sign(e.deltaY) || 1);
+      }}
+      onPointerDown={(e) => {
+        drag.current = { active: true, moved: false, x: e.clientX, y: e.clientY, taken: 0 };
+      }}
+      onPointerMove={(e) => {
+        const d = drag.current;
+        if (!d.active) return;
+        const dy = e.clientY - d.y;
+        const dx = e.clientX - d.x;
+        if (props.phone && !d.moved && Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(dy) * 1.5) {
+          d.moved = true;
+          d.active = false;
+          props.onSwipe(dx < 0 ? 1 : -1);
+          return;
+        }
+        if (Math.abs(dy) > 6) d.moved = true;
+        while (dy - d.taken >= 34) {
+          d.taken += 34;
+          props.onFlip(1);
+        }
+        while (dy - d.taken <= -34) {
+          d.taken -= 34;
+          props.onFlip(-1);
+        }
+      }}
+      onPointerUp={() => {
+        drag.current.active = false;
+        setTimeout(() => {
+          drag.current.moved = false;
+        }, 0);
+      }}
+      onClick={(e) => {
+        if (props.phone && (e.target as HTMLElement).closest('.dig-pile-head')) props.onFan(!props.fanned);
+      }}
+    >
+      {direction === 1 ? (
+        <>
+          {header}
+          {body}
+        </>
+      ) : (
+        <>
+          {body}
+          {header}
+        </>
+      )}
+    </div>
+  );
+}
