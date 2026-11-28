@@ -62,5 +62,28 @@ for (const scheme of ['dark', 'light']) {
   }
 }
 
+// Phase 4: the records view (vinyl grouped by record) and no key lock on the next track panel, at
+// 1920, 1366 and 390, both themes.
+for (const scheme of ['dark', 'light']) {
+  for (const [width, height] of [[1920, 1080], [1366, 900], [390, 844]]) {
+    const page = await browser.newPage({ viewport: { width, height }, colorScheme: scheme, deviceScaleFactor: 2 });
+    await page.goto('http://localhost:4174/');
+    await page.getByRole('button', { name: 'Try the demo library' }).click();
+    await page.getByRole('heading', { name: 'Demo library' }).waitFor();
+
+    await page.getByRole('tab', { name: 'Records' }).click();
+    await page.screenshot({ path: `docs/screenshots/phase4-records-${width}-${scheme}.png` });
+
+    await page.getByRole('tab', { name: 'Next track' }).click();
+    await page.getByLabel('Find a track').fill('a');
+    await page.locator('.pick-list button').first().click();
+    await page.getByRole('button', { name: 'No key lock' }).click();
+    await page.getByLabel('Pitch change, without key lock').fill('6');
+    await page.screenshot({ path: `docs/screenshots/phase4-no-key-lock-${width}-${scheme}.png` });
+
+    await page.close();
+  }
+}
+
 await browser.close();
 await new Promise((resolve) => server.httpServer.close(resolve));

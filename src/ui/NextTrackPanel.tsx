@@ -4,6 +4,9 @@ import { formatKey } from '../core/keys';
 import type { KeyNotation } from '../core/keys';
 import { findMatches, SAFE_SCORE } from '../core/matcher';
 import type { Match } from '../core/matcher';
+import { formatPitch, keyAtPitch } from '../core/pitch';
+import type { PitchRange } from '../core/pitch';
+import { applyManualEditToLibrary, parseManualBpmInput, parseManualKeyInput } from '../core/trackEdit';
 import type { Library, Track } from '../core/types';
 import { plural } from './format';
 
@@ -78,25 +81,162 @@ function emptyReason(from: Track, library: Library, matches: Match[], safeOnly: 
   return `${matches.length} ${plural(matches.length, 'track fits', 'tracks fit')} after this one, but none pass the ${active.join(' and ')} filter. Turn it off to see them.`;
 }
 
+/** Quick manual entry for a track's key or BPM: keyboard first, saves on blur or Enter, and never
+ * touches the field the DJ did not fill in. */
+function ManualEntry(props: {
+  track: Track;
+  notation: KeyNotation;
+  onSave: (edit: { key?: ReturnType<typeof parseManualKeyInput>; bpm?: number }) => void;
+}): JSX.Element {
+  const [keyText, setKeyText] = useState('');
+  const [bpmText, setBpmText] = useState('');
+  const [keyError, setKeyError] = useState(false);
+  const [bpmError, setBpmError] = useState(false);
+
+  const saveKey = (): void => {
+    if (keyText.trim() === '') return;
+    const key = parseManualKeyInput(keyText);
+    if (!key) {
+      setKeyError(true);
+      return;
+    }
+    setKeyError(false);
+    props.onSave({ key });
+    setKeyText('');
+  };
+  const saveBpm = (): void => {
+    if (bpmText.trim() === '') return;
+    const bpm = parseManualBpmInput(bpmText);
+    if (bpm === null) {
+      setBpmError(true);
+      return;
+    }
+    setBpmError(false);
+    props.onSave({ bpm });
+    setBpmText('');
+  };
+
+  return (
+    <form
+      class="filters manual-entry"
+      onSubmit={(e) => {
+        e.preventDefault();
+        saveKey();
+        saveBpm();
+      }}
+    >
+      <label class="filter-field">
+        Enter or correct key
+        <input
+          type="text"
+          aria-label="Enter or correct the key"
+          placeholder={props.track.key ? formatKey(props.track.key, props.notation) : 'e.g. 8A'}
+          value={keyText}
+          onInput={(e) => {
+            setKeyText(e.currentTarget.value);
+            setKeyError(false);
+          }}
+          onBlur={saveKey}
+        />
+      </label>
+      <label class="filter-field">
+        Enter or correct BPM
+        <input
+          type="text"
+          inputMode="decimal"
+          class="num-input"
+          aria-label="Enter or correct the BPM"
+          placeholder={props.track.bpm !== undefined ? String(props.track.bpm) : 'e.g. 128'}
+          value={bpmText}
+          onInput={(e) => {
+            setBpmText(e.currentTarget.value);
+            setBpmError(false);
+          }}
+          onBlur={saveBpm}
+        />
+      </label>
+      <button type="submit">Save</button>
+      {keyError && (
+        <p class="muted" role="alert">
+          Not a key we recognise. Try 8A, Am or A minor.
+        </p>
+      )}
+      {bpmError && (
+        <p class="muted" role="alert">
+          Not a plausible BPM. Enter a number between 20 and 400.
+        </p>
+      )}
+    </form>
+  );
+}
+
+/**
+ * No key lock: a vinyl DJ turning the pitch fader shifts both the tempo and the key together. This
+ * shows the key the selected record lands in at a chosen pitch, and switches the suggestions below
+ * to use that shifted key (and the tempo it implies) instead of the track's key as catalogued.
+ */
+function NoKeyLock(props: {
+  from: Track;
+  notation: KeyNotation;
+  pitchRange: PitchRange;
+  pitchPercent: number;
+  onPitchChange: (value: number) => void;
+}): JSX.Element {
+  if (!props.from.key) return <></>;
+  const result = keyAtPitch(props.from.key, props.pitchPercent);
+  return (
+    <label class="filter-field no-key-lock">
+      Pitch
+      <input
+        type="number"
+        class="num-input"
+        aria-label="Pitch change, without key lock"
+        min={-props.pitchRange}
+        max={props.pitchRange}
+        step={0.1}
+        value={props.pitchPercent}
+        onInput={(e) => {
+          const n = Number(e.currentTarget.value);
+          if (Number.isFinite(n)) props.onPitchChange(Math.max(-props.pitchRange, Math.min(props.pitchRange, n)));
+        }}
+      />
+      <span class="muted">
+        At {formatPitch(props.pitchPercent)} this lands in {formatKey(result.key, props.notation)}.
+      </span>
+    </label>
+  );
+}
+
 export function NextTrackPanel(props: {
   library: Library;
   notation: KeyNotation;
+  pitchRange: PitchRange;
   selectedId: string | null;
   onSelect: (id: string) => void;
   onClear: () => void;
+  onLibraryChange: (library: Library) => void;
 }): JSX.Element {
-  const { library, notation, selectedId } = props;
+  const { library, notation, pitchRange, selectedId } = props;
   const [safeOnly, setSafeOnly] = useState(false);
   const [energyFilter, setEnergyFilter] = useState<EnergyFilter>(null);
+  const [noKeyLock, setNoKeyLock] = useState(false);
+  const [pitchPercent, setPitchPercent] = useState(0);
 
   const from = selectedId ? (library.tracks.find((t) => t.id === selectedId) ?? null) : null;
   if (!from) return <TrackPicker library={library} onSelect={props.onSelect} />;
+
+  const saveEdit = (edit: { key?: ReturnType<typeof parseManualKeyInput>; bpm?: number }): void => {
+    props.onLibraryChange(
+      applyManualEditToLibrary(library, from.id, { ...(edit.key ? { key: edit.key } : {}), ...(edit.bpm !== undefined ? { bpm: edit.bpm } : {}) }),
+    );
+  };
 
   if (!from.key) {
     return (
       <section class="next-track">
         <h2>{trackLabel(from)}</h2>
-        <p>This track has no key, so there is nothing to match it on. Pick another track.</p>
+        <p>This track has no key, so there is nothing to match it on. Enter one below, or pick another track.</p>
+        <ManualEntry track={from} notation={notation} onSave={saveEdit} />
         <button type="button" onClick={props.onClear}>
           Choose a different track
         </button>
@@ -104,7 +244,16 @@ export function NextTrackPanel(props: {
     );
   }
 
-  const matches = findMatches(from, library.tracks, { notation });
+  const effectiveFrom: Track =
+    noKeyLock && pitchPercent !== 0
+      ? {
+          ...from,
+          key: keyAtPitch(from.key, pitchPercent).key,
+          ...(from.bpm !== undefined ? { bpm: from.bpm * (1 + pitchPercent / 100) } : {}),
+        }
+      : from;
+
+  const matches = findMatches(effectiveFrom, library.tracks, { notation, pitchRange });
   const filtered = matches.filter((m) => {
     if (safeOnly && !(m.key && m.key.score >= SAFE_SCORE)) return false;
     if (energyFilter === 'up' && !(m.energyDelta !== null && m.energyDelta > 0)) return false;
@@ -118,7 +267,9 @@ export function NextTrackPanel(props: {
       <p class="muted">
         {formatKey(from.key, notation)}
         {from.bpm !== undefined ? ` - ${from.bpm} BPM` : ''}
+        {from.flags.includes('manual-entry') ? ' - entered by you' : ''}
       </p>
+      <ManualEntry track={from} notation={notation} onSave={saveEdit} />
       <div class="chips" role="group" aria-label="Filters">
         <button type="button" class={safeOnly ? 'chip active' : 'chip'} aria-pressed={safeOnly} onClick={() => setSafeOnly((v) => !v)}>
           Safe only
@@ -139,9 +290,20 @@ export function NextTrackPanel(props: {
         >
           Energy down
         </button>
+        <button
+          type="button"
+          class={noKeyLock ? 'chip active' : 'chip'}
+          aria-pressed={noKeyLock}
+          onClick={() => setNoKeyLock((v) => !v)}
+        >
+          No key lock
+        </button>
       </div>
+      {noKeyLock && (
+        <NoKeyLock from={from} notation={notation} pitchRange={pitchRange} pitchPercent={pitchPercent} onPitchChange={setPitchPercent} />
+      )}
       {filtered.length === 0 ? (
-        <p class="muted">{emptyReason(from, library, matches, safeOnly, energyFilter)}</p>
+        <p class="muted">{emptyReason(effectiveFrom, library, matches, safeOnly, energyFilter)}</p>
       ) : (
         <>
           <p class="muted">

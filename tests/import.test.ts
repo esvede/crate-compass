@@ -275,7 +275,7 @@ describe('Discogs collection CSV', () => {
       catalogNumber: 'QP 012',
       year: 2021,
       source: { format: 'discogs-csv', discogsId: '90000001' },
-      vinyl: { rpm: 33 },
+      vinyl: { rpm: 33, format: '12"', releaseId: '90000001' },
       tags: ['House'],
     });
   });
@@ -288,15 +288,20 @@ describe('Discogs collection CSV', () => {
       catalogNumber: 'SBA 7',
       year: 2019,
       source: { format: 'discogs-csv', discogsId: '90000002' },
-      vinyl: { rpm: 45 },
+      vinyl: { rpm: 45, format: '7"', releaseId: '90000002' },
       tags: [],
     });
-    expect(parsed.tracks[2]).toMatchObject({ title: 'Harbour Lights Volume 3', vinyl: {} });
+    expect(parsed.tracks[2]).toMatchObject({ title: 'Harbour Lights Volume 3', vinyl: { format: 'LP' } });
     expect(parsed.tracks[2]?.year).toBeUndefined();
   });
 
   it('does not mark a CD as vinyl', () => {
     expect(parsed.tracks[3]?.vinyl).toBeUndefined();
+  });
+
+  it('gives each release its own id, ready for several tracks to share one record', () => {
+    const ids = parsed.tracks.map((t) => t.vinyl?.releaseId);
+    expect(ids).toEqual(['90000001', '90000002', '90000003', undefined]);
   });
 
   it('keeps going past malformed rows and reports them', () => {

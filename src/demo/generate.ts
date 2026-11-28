@@ -1,4 +1,5 @@
-import type { KeyCode, Library } from '../core/types';
+import type { KeyCode, Library, VinylFormat } from '../core/types';
+import { VINYL_FORMATS } from '../core/vinyl';
 import type { DraftTrack } from '../import/common';
 import { buildLibrary } from '../import/report';
 
@@ -92,6 +93,8 @@ export function generateDemoLibrary(count = 300, seed = 20260601): Library {
   const artistGenres = artists.map(() => [weighted(genreWeights), weighted(genreWeights)]);
 
   const seen = new Set<string>();
+  // A record played on vinyl, for grouping several demo tracks under one release.
+  const releases: { id: string; format: VinylFormat }[] = [];
   const drafts: DraftTrack[] = [];
   while (drafts.length < count) {
     const artistIndex = int(0, artists.length - 1);
@@ -123,7 +126,19 @@ export function generateDemoLibrary(count = 300, seed = 20260601): Library {
     if (random() >= 0.02) draft.bpm = bpm;
     if (random() >= 0.1) draft.energy = int(genre.energy[0], genre.energy[1]);
     if (random() < 0.6) draft.rating = int(1, 5);
-    if (random() < 0.12) draft.vinyl = { side: pick(['A', 'B']), position: String(int(1, 3)), rpm: random() < 0.7 ? 33 : 45 };
+    if (random() < 0.12) {
+      // Reuse an existing record sometimes, so the library has records with several tracks on them.
+      const reuse = releases.length > 0 && random() < 0.5 ? pick(releases) : null;
+      const release = reuse ?? { id: `demo-release-${releases.length + 1}`, format: pick(VINYL_FORMATS) };
+      if (!reuse) releases.push(release);
+      draft.vinyl = {
+        side: pick(['A', 'B']),
+        position: String(int(1, 3)),
+        rpm: random() < 0.7 ? 33 : 45,
+        format: release.format,
+        releaseId: release.id,
+      };
+    }
     drafts.push(draft);
   }
 

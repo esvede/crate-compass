@@ -5,11 +5,13 @@ import type { KeyNotation } from '../core/keys';
 import { checkSetHealth } from '../core/health';
 import type { HealthIssue } from '../core/health';
 import { isSameTrack } from '../core/matcher';
+import type { PitchRange } from '../core/pitch';
 import { findRoutes } from '../core/route';
 import type { Route } from '../core/route';
 import { addTrack, energyCurve, moveItem, removeAt, setTransitions } from '../core/sets';
 import type { EnergyPoint } from '../core/sets';
 import type { DjSet, Library, Track } from '../core/types';
+import { vinylTransitionNote } from '../core/vinyl';
 import { exportCsv } from '../export/csv';
 import { exportM3u8 } from '../export/m3u8';
 import { exportRekordboxXml } from '../export/rekordbox';
@@ -119,6 +121,7 @@ const MAX_BRIDGE_LENGTH = 12;
 function BridgeTool(props: {
   library: Library;
   notation: KeyNotation;
+  pitchRange: PitchRange;
   onUseRoute: (trackIds: string[]) => void;
 }): JSX.Element {
   const [start, setStart] = useState<Track | null>(null);
@@ -130,7 +133,7 @@ function BridgeTool(props: {
 
   const search = (): void => {
     if (!start || !end || sameTrack) return;
-    setRoutes(findRoutes(start, end, length, props.library.tracks, { notation: props.notation }));
+    setRoutes(findRoutes(start, end, length, props.library.tracks, { notation: props.notation, pitchRange: props.pitchRange }));
   };
 
   return (
@@ -191,15 +194,21 @@ function HealthPanel(props: { issues: HealthIssue[] }): JSX.Element {
   );
 }
 
-export function SetBuilderView(props: { library: Library; notation: KeyNotation; set: DjSet; onChange: (set: DjSet) => void }): JSX.Element {
-  const { library, notation, set } = props;
+export function SetBuilderView(props: {
+  library: Library;
+  notation: KeyNotation;
+  pitchRange: PitchRange;
+  set: DjSet;
+  onChange: (set: DjSet) => void;
+}): JSX.Element {
+  const { library, notation, pitchRange, set } = props;
   const tracksById = useMemo(() => new Map(library.tracks.map((t) => [t.id, t])), [library]);
   const items = set.items;
   const tracks = useMemo(() => items.map((i) => tracksById.get(i.trackId)).filter((t): t is Track => t !== undefined), [items, tracksById]);
   const missingCount = useMemo(() => items.filter((i) => !tracksById.has(i.trackId)).length, [items, tracksById]);
-  const transitions = useMemo(() => setTransitions(items, tracksById, { notation }), [items, tracksById, notation]);
+  const transitions = useMemo(() => setTransitions(items, tracksById, { notation, pitchRange }), [items, tracksById, notation, pitchRange]);
   const curve = useMemo(() => energyCurve(items, tracksById), [items, tracksById]);
-  const health = useMemo(() => checkSetHealth(items, tracksById, { notation }), [items, tracksById, notation]);
+  const health = useMemo(() => checkSetHealth(items, tracksById, { notation, pitchRange }), [items, tracksById, notation, pitchRange]);
 
   const rowRefs = useRef(new Map<number, HTMLElement>());
   const pendingFocus = useRef<number | null>(null);
@@ -261,6 +270,7 @@ export function SetBuilderView(props: { library: Library; notation: KeyNotation;
             {items.map((item, i) => {
               const t = tracksById.get(item.trackId);
               const transition = transitions[i];
+              const vinylNote = transition?.from && transition.to ? vinylTransitionNote(transition.from, transition.to) : null;
               const rowProps = {
                 tabindex: 0,
                 ref: (el: HTMLElement | null) => {
@@ -331,6 +341,7 @@ export function SetBuilderView(props: { library: Library; notation: KeyNotation;
                           : 'No direct fit: key or tempo clash.'}
                     </p>
                   )}
+                  {vinylNote && <p class="set-transition muted">{vinylNote}</p>}
                 </li>
               );
             })}
@@ -352,6 +363,7 @@ export function SetBuilderView(props: { library: Library; notation: KeyNotation;
       <BridgeTool
         library={library}
         notation={notation}
+        pitchRange={pitchRange}
         onUseRoute={(ids) => {
           if (items.length > 0 && !window.confirm('Replace the current set with this route? This cannot be undone.')) return;
           update((s) => ({ ...s, items: ids.map((id) => ({ trackId: id })) }));

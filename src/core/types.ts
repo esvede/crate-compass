@@ -14,7 +14,11 @@ export type TrackFlag =
   | 'ambiguous-key'
   | 'bpm-maybe-half'
   | 'bpm-maybe-double'
-  | 'duplicate';
+  | 'duplicate'
+  | 'manual-entry';
+
+/** A vinyl record. Several tracks can share one: that is what `vinyl.releaseId` on a track points to. */
+export type VinylFormat = 'LP' | '12"' | '7"';
 
 export interface Track {
   id: string;
@@ -34,7 +38,7 @@ export interface Track {
   catalogNumber?: string;
   year?: number;
   source: { format: SourceFormat; path?: string; discogsId?: string };
-  vinyl?: { side?: string; position?: string; rpm?: 33 | 45 | 78 };
+  vinyl?: { side?: string; position?: string; rpm?: 33 | 45 | 78; format?: VinylFormat; releaseId?: string };
   tags: string[];
   flags: TrackFlag[];
 }

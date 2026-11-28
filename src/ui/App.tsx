@@ -87,6 +87,11 @@ export function App(): JSX.Element {
     }
   };
 
+  const updateLibrary = (library: Library): void => {
+    setView({ step: 'done', library });
+    void saveLibrary(library);
+  };
+
   const openFile = async (file: File): Promise<void> => {
     setError(null);
     setView({ step: 'importing', stage: 'Reading the file' });
@@ -142,7 +147,7 @@ export function App(): JSX.Element {
           onConfirm={() => void confirmCsv(view.table, view.mapping, view.name)}
         />
       )}
-      {view.step === 'done' && <Workspace library={view.library} onReset={reset} />}
+      {view.step === 'done' && <Workspace library={view.library} onReset={reset} onLibraryChange={updateLibrary} />}
       {error && (
         <p class="error" role="alert">
           {error}

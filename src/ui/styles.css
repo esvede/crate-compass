@@ -318,6 +318,10 @@ footer {
   font-size: 0.875rem;
 }
 
+.pitch-picker {
+  font-size: 0.875rem;
+}
+
 /* Filters and chips, shared by the library view and the next track panel */
 
 .filters {

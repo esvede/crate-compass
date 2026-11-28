@@ -2,12 +2,15 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import type { JSX } from 'preact';
 import { formatKey, KEY_NOTATION_LABELS } from '../core/keys';
 import type { KeyNotation } from '../core/keys';
+import { DEFAULT_PITCH_RANGE, pitchRangeLabel, PITCH_RANGES } from '../core/pitch';
+import type { PitchRange } from '../core/pitch';
 import type { DjSet, Library } from '../core/types';
 import { loadSets, saveSets } from '../storage/db';
 import { plural } from './format';
 import { KeyWheelView } from './KeyWheelView';
 import { LibraryView } from './LibraryView';
 import { NextTrackPanel } from './NextTrackPanel';
+import { RecordView } from './RecordView';
 import { SetBuilderView } from './SetBuilderView';
 
 const FORMAT_NAMES: Record<Library['report']['format'], string> = {
@@ -20,11 +23,12 @@ const FORMAT_NAMES: Record<Library['report']['format'], string> = {
   demo: 'Demo library',
 };
 
-type Tab = 'report' | 'library' | 'next' | 'wheel' | 'set';
+type Tab = 'report' | 'library' | 'records' | 'next' | 'wheel' | 'set';
 
 const TABS: { id: Tab; label: string }[] = [
   { id: 'report', label: 'Report' },
   { id: 'library', label: 'Library' },
+  { id: 'records', label: 'Records' },
   { id: 'next', label: 'Next track' },
   { id: 'wheel', label: 'Key wheel' },
   { id: 'set', label: 'Set builder' },
@@ -34,11 +38,12 @@ function newSet(): DjSet {
   return { id: globalThis.crypto.randomUUID(), name: 'My set', items: [] };
 }
 
-export function Workspace(props: { library: Library; onReset: () => void }): JSX.Element {
+export function Workspace(props: { library: Library; onReset: () => void; onLibraryChange: (library: Library) => void }): JSX.Element {
   const { library } = props;
   const [tab, setTab] = useState<Tab>('report');
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [notation, setNotation] = useState<KeyNotation>('number-letter');
+  const [pitchRange, setPitchRange] = useState<PitchRange>(DEFAULT_PITCH_RANGE);
   const [set, setSet] = useState<DjSet>(newSet);
   const tabRefs = useRef(new Map<Tab, HTMLButtonElement>());
   const panelRef = useRef<HTMLDivElement>(null);
@@ -127,21 +132,34 @@ export function Workspace(props: { library: Library; onReset: () => void }): JSX
             </option>
           ))}
         </select>
+        <label class="muted pitch-picker" for="pitch-range">
+          Pitch range
+        </label>
+        <select id="pitch-range" value={pitchRange} onChange={(e) => setPitchRange(Number(e.currentTarget.value) as PitchRange)}>
+          {PITCH_RANGES.map((r) => (
+            <option key={r} value={r}>
+              {pitchRangeLabel(r)}
+            </option>
+          ))}
+        </select>
       </nav>
       <div ref={panelRef} id={`panel-${tab}`} role="tabpanel" aria-labelledby={`tab-${tab}`} tabindex={-1}>
         {tab === 'report' && <Report library={library} notation={notation} formatName={FORMAT_NAMES[library.report.format]} onReset={props.onReset} />}
         {tab === 'library' && <LibraryView library={library} notation={notation} selectedId={selectedId} onSelect={selectAndShowNext} />}
+        {tab === 'records' && <RecordView library={library} notation={notation} onSelect={selectAndShowNext} />}
         {tab === 'next' && (
           <NextTrackPanel
             library={library}
             notation={notation}
+            pitchRange={pitchRange}
             selectedId={selectedId}
             onSelect={setSelectedId}
             onClear={() => setSelectedId(null)}
+            onLibraryChange={props.onLibraryChange}
           />
         )}
         {tab === 'wheel' && <KeyWheelView library={library} notation={notation} selectedId={selectedId} onSelect={setSelectedId} />}
-        {tab === 'set' && <SetBuilderView library={library} notation={notation} set={set} onChange={updateSet} />}
+        {tab === 'set' && <SetBuilderView library={library} notation={notation} pitchRange={pitchRange} set={set} onChange={updateSet} />}
       </div>
     </div>
   );

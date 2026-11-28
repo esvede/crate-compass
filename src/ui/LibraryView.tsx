@@ -19,6 +19,7 @@ const FLAG_LABELS: Record<TrackFlag, string> = {
   'bpm-maybe-half': 'Maybe half BPM',
   'bpm-maybe-double': 'Maybe double BPM',
   duplicate: 'Duplicate',
+  'manual-entry': 'Entered by you',
 };
 
 function numberOrUndefined(value: string): number | undefined {
