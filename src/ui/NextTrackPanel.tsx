@@ -355,7 +355,17 @@ export function NextTrackPanel(props: {
     setPitchPercent((p) => Math.max(-pitchRange, Math.min(pitchRange, p)));
   }, [pitchRange]);
 
+  const [visibleCount, setVisibleCount] = useState(10);
+
   const from = selectedId ? (library.tracks.find((t) => t.id === selectedId) ?? null) : null;
+
+  // A fresh pick, or a filter that reshuffles the list, should show the top 10 again: carrying a
+  // "show more" count from the previous track or filter over would hide suggestions that are now
+  // first, or show far more than the usual first page for no reason.
+  useEffect(() => {
+    setVisibleCount(10);
+  }, [from?.id, safeOnly, energyFilter, noKeyLock, pitchPercent]);
+
   if (!from) return <TrackPicker library={library} onSelect={props.onSelect} />;
 
   const saveEdit = (edit: ManualEdit): void => {
@@ -424,10 +434,15 @@ export function NextTrackPanel(props: {
                 {filtered.length} {plural(filtered.length, 'suggestion')}
               </p>
               <ul class="match-list">
-                {filtered.slice(0, 100).map((m, i) => (
+                {filtered.slice(0, visibleCount).map((m, i) => (
                   <MatchRow key={m.track.id} match={m} notation={notation} rank={i + 1} isFirst={i === 0} onSelect={props.onSelect} />
                 ))}
               </ul>
+              {filtered.length > visibleCount && (
+                <button type="button" class="link" onClick={() => setVisibleCount((v) => v + 10)}>
+                  Show more ({filtered.length - visibleCount} left)
+                </button>
+              )}
             </>
           )}
           <button type="button" onClick={props.onClear}>

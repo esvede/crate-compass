@@ -685,8 +685,8 @@ button.grid-row:focus-visible {
 
 .now-title {
   margin: 0;
-  font-size: 2.5rem;
-  line-height: 1;
+  font-size: 4rem;
+  line-height: 0.95;
   letter-spacing: -0.02em;
   font-weight: 800;
 }
@@ -709,27 +709,37 @@ button.grid-row:focus-visible {
   height: 20px;
 }
 
+/* Stacked, not side by side: the next track panel itself now lives in a fixed-width column (see
+   .next-work below), so its own suggestions and its own filters stack in that one column. */
 .next-body {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 464px;
+  display: flex;
+  flex-direction: column;
   gap: var(--space-3);
-  align-items: start;
-}
-
-@media (max-width: 860px) {
-  .next-body {
-    grid-template-columns: 1fr;
-  }
-
-  /* The filters and the key/BPM entry decide which of the many suggestions show: reachable
-     before the list, not after a long scroll past it. */
-  .next-aside {
-    order: -1;
-  }
 }
 
 .next-aside {
   min-width: 0;
+}
+
+/* The next track tab: the library on the left so a DJ can pick without leaving the panel, the
+   current track and its suggestions in a fixed column of 448 to 480px on the right, per the house
+   rule. On a phone the panel comes first: that is the one focal point of this tab. */
+.next-work {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 464px;
+  gap: var(--space-4);
+  align-items: start;
+}
+
+@media (max-width: 860px) {
+  .next-work {
+    grid-template-columns: 1fr;
+    gap: var(--space-3);
+  }
+
+  .next-panel {
+    order: -1;
+  }
 }
 
 .match-list {
@@ -830,9 +840,23 @@ button.grid-row:focus-visible {
   cursor: default;
 }
 
+.wheel-segment:hover {
+  fill: var(--bg-3);
+}
+
 .wheel-segment:focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: 2px;
+}
+
+.ring {
+  fill: none;
+  stroke: var(--line);
+  stroke-width: 1;
+}
+
+.wheel-tick {
+  stroke: none;
 }
 
 .wheel-label {
@@ -841,6 +865,36 @@ button.grid-row:focus-visible {
   font-family: var(--font-mono);
   font-weight: 500;
   pointer-events: none;
+}
+
+.wheel-label.rel-step {
+  fill: var(--ink);
+  font-weight: 700;
+}
+
+.wheel-label.cur {
+  fill: var(--same);
+  font-weight: 700;
+}
+
+.wheel-cur-dot {
+  fill: none;
+  stroke: var(--same);
+  stroke-width: 2;
+  pointer-events: none;
+}
+
+.wheel-centre-key {
+  font-family: var(--font-mono);
+  font-size: 22px;
+  font-weight: 700;
+  fill: var(--ink);
+}
+
+.wheel-centre-sub {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  fill: var(--ink-3);
 }
 
 .legend {
@@ -1119,7 +1173,7 @@ button.grid-row:focus-visible {
   }
 
   .now-title {
-    font-size: 1.75rem;
+    font-size: 2.75rem;
   }
 
   .tabs {

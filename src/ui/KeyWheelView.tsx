@@ -2,24 +2,23 @@ import { useMemo, useState } from 'preact/hooks';
 import type { JSX } from 'preact';
 import { formatKey } from '../core/keys';
 import type { KeyNotation } from '../core/keys';
-import { ALL_KEYS, bestConnections, buildWheelData, connectionPath, keyId, keyPoint, segmentPath } from '../core/wheel';
-import type { KeyConnection } from '../core/wheel';
-import { SAFE_SCORE } from '../core/matcher';
+import { keyRelation, SAFE_SCORE } from '../core/matcher';
+import { ALL_KEYS, BAND_HALF, bestConnections, buildWheelData, connectionPath, keyId, keyPoint, segmentPath, tickPath } from '../core/wheel';
 import type { KeyCode, Library, Track } from '../core/types';
 import { plural } from './format';
 
-const LAYOUT = { center: 210, innerR: 95, outerR: 165 };
-const RING_WIDTH = 54;
+const LAYOUT = { center: 210, innerR: 100, outerR: 165 };
 
-/** Visible but calm: library-level arcs stay in the muted border colour, never the accent. */
-function baseStrokeWidth(weight: number, maxWeight: number): number {
-  if (maxWeight <= 0) return 0.75;
-  return 0.75 + 4.25 * Math.sqrt(weight / maxWeight);
-}
+/** How a key relates to the selected track's key: the tick, its label and any line to it all follow
+ * this, so colour is never the only signal (the current key also gets a ring around its label, the
+ * one-step keys a bolder label). */
+type RelationClass = 'cur' | 'rel-step' | 'rel-far' | null;
 
-function baseOpacity(weight: number, maxWeight: number): number {
-  if (maxWeight <= 0) return 0.1;
-  return 0.12 + 0.4 * (weight / maxWeight);
+function relationClass(key: KeyCode, from: KeyCode | undefined): RelationClass {
+  if (!from) return null;
+  if (key.tonic === from.tonic && key.mode === from.mode) return 'cur';
+  const relation = keyRelation(from, key) ?? keyRelation(key, from);
+  return relation && relation.score >= SAFE_SCORE ? 'rel-step' : 'rel-far';
 }
 
 function trackLabel(t: Track): string {
@@ -37,7 +36,6 @@ export function KeyWheelView(props: {
 
   const wheelData = useMemo(() => buildWheelData(library.tracks), [library]);
   const maxCount = Math.max(1, ...wheelData.counts.values());
-  const maxWeight = wheelData.connections.reduce((m, c) => Math.max(m, c.weight), 0);
 
   const selectedTrack = selectedId ? (library.tracks.find((t) => t.id === selectedId) ?? null) : null;
   const highlighted = selectedTrack?.key ? bestConnections(selectedTrack.key, wheelData.counts) : [];
@@ -48,13 +46,16 @@ export function KeyWheelView(props: {
   }, [library, zoomedKey]);
 
   const keyLabel = (key: KeyCode): string => formatKey(key, notation);
+  const hub = LAYOUT.innerR - BAND_HALF;
+  const bandGap = (LAYOUT.innerR + LAYOUT.outerR) / 2;
+  const outerEdge = LAYOUT.outerR + BAND_HALF;
 
   return (
     <section class="wheel-view">
       <p class="lead">
-        {selectedTrack
-          ? `Best connections from ${trackLabel(selectedTrack)}, thin lines on top of the library view.`
-          : 'Arc thickness shows how many tracks connect two keys. Click a segment to see its tracks.'}
+        {selectedTrack?.key
+          ? `Best connections from ${trackLabel(selectedTrack)}: its key in signal green, one step in ink with a thin line, the rest grey. Click a segment to see its tracks.`
+          : 'A thin tick per key, length is how many tracks it holds. Pick a track to see its best connections. Click a segment to see its tracks.'}
       </p>
       <div class="wheel-body">
       <figure class="wheel">
@@ -62,19 +63,16 @@ export function KeyWheelView(props: {
         class="wheel-svg"
         viewBox="0 0 420 420"
         role="img"
-        aria-label="Key wheel: arc thickness shows how many tracks connect two keys"
+        aria-label={
+          selectedTrack?.key
+            ? `Key wheel, ${keyLabel(selectedTrack.key)} selected, best connections ${highlighted.map((h) => keyLabel(h.key)).join(', ')}`
+            : 'Key wheel: a tick per key, length is how many tracks it holds'
+        }
       >
-        <g class="wheel-connections">
-          {wheelData.connections.map((c: KeyConnection) => (
-            <path
-              key={`${keyId(c.a)}-${keyId(c.b)}`}
-              d={connectionPath(c.a, c.b, LAYOUT)}
-              fill="none"
-              stroke="var(--line)"
-              stroke-width={baseStrokeWidth(c.weight, maxWeight)}
-              opacity={baseOpacity(c.weight, maxWeight)}
-            />
-          ))}
+        <g class="wheel-rings">
+          <circle cx={LAYOUT.center} cy={LAYOUT.center} r={hub} class="ring" />
+          <circle cx={LAYOUT.center} cy={LAYOUT.center} r={bandGap} class="ring" />
+          <circle cx={LAYOUT.center} cy={LAYOUT.center} r={outerEdge} class="ring" />
         </g>
         {selectedTrack?.key && (
           <g class="wheel-highlight">
@@ -83,9 +81,8 @@ export function KeyWheelView(props: {
                 key={keyId(h.key)}
                 d={connectionPath(selectedTrack.key as KeyCode, h.key, LAYOUT)}
                 fill="none"
-                stroke={h.relation.score >= SAFE_SCORE ? 'var(--accent)' : 'var(--ink)'}
-                stroke-width={1.75}
-                opacity={0.4 + 0.5 * h.relation.score}
+                stroke={relationClass(h.key, selectedTrack.key) === 'rel-step' ? 'var(--ink)' : 'var(--far)'}
+                stroke-width={1.5}
               />
             ))}
           </g>
@@ -93,18 +90,16 @@ export function KeyWheelView(props: {
         <g class="wheel-segments">
           {ALL_KEYS.map((key) => {
             const count = wheelData.counts.get(keyId(key)) ?? 0;
-            const isSelected = selectedTrack?.key && selectedTrack.key.tonic === key.tonic && selectedTrack.key.mode === key.mode;
             const isZoomed = zoomedKey === keyId(key);
             const toggle = (): void => setZoomedKey(zoomedKey === keyId(key) ? null : keyId(key));
             return (
               <path
                 key={keyId(key)}
-                d={segmentPath(key, LAYOUT, RING_WIDTH)}
+                d={segmentPath(key, LAYOUT)}
                 class={count > 0 ? 'wheel-segment' : 'wheel-segment empty'}
-                fill={isSelected ? 'var(--accent)' : count > 0 ? 'var(--far)' : 'var(--bg-3)'}
-                opacity={isSelected ? 0.85 : count > 0 ? 0.2 + 0.6 * (count / maxCount) : 1}
-                stroke={isSelected || isZoomed ? 'var(--focus)' : 'var(--line)'}
-                stroke-width={isSelected || isZoomed ? 2.5 : 1}
+                fill="transparent"
+                stroke={isZoomed ? 'var(--focus)' : 'none'}
+                stroke-width={isZoomed ? 2.5 : 1}
                 onClick={count > 0 ? toggle : undefined}
                 onKeyDown={
                   count > 0
@@ -122,16 +117,55 @@ export function KeyWheelView(props: {
             );
           })}
         </g>
+        <g class="wheel-ticks">
+          {ALL_KEYS.map((key) => {
+            const count = wheelData.counts.get(keyId(key)) ?? 0;
+            const rel = relationClass(key, selectedTrack?.key);
+            const fill = rel === 'cur' ? 'var(--same)' : rel === 'rel-step' ? 'var(--ink)' : 'var(--far)';
+            return (
+              <path
+                key={keyId(key)}
+                d={tickPath(key, LAYOUT, count / maxCount)}
+                class="wheel-tick"
+                fill={fill}
+                opacity={count > 0 ? 1 : 0.4}
+                pointer-events="none"
+              />
+            );
+          })}
+        </g>
         <g class="wheel-labels">
           {ALL_KEYS.map((key) => {
             const p = keyPoint(key, LAYOUT);
+            const rel = relationClass(key, selectedTrack?.key);
+            const cls = rel === 'cur' ? 'wheel-label cur' : rel === 'rel-step' ? 'wheel-label rel-step' : 'wheel-label';
             return (
-              <text key={keyId(key)} x={p.x} y={p.y} class="wheel-label" text-anchor="middle" dominant-baseline="middle">
+              <text key={keyId(key)} x={p.x} y={p.y} class={cls} text-anchor="middle" dominant-baseline="central">
                 {keyLabel(key)}
               </text>
             );
           })}
+          {selectedTrack?.key && (
+            <circle
+              cx={keyPoint(selectedTrack.key, LAYOUT).x}
+              cy={keyPoint(selectedTrack.key, LAYOUT).y}
+              r={16}
+              class="wheel-cur-dot"
+            />
+          )}
         </g>
+        {selectedTrack?.key && (
+          <g class="wheel-centre">
+            <text x={LAYOUT.center} y={LAYOUT.center - 10} class="wheel-centre-key" text-anchor="middle" dominant-baseline="central">
+              {keyLabel(selectedTrack.key)}
+            </text>
+            {selectedTrack.bpm !== undefined && (
+              <text x={LAYOUT.center} y={LAYOUT.center + 14} class="wheel-centre-sub" text-anchor="middle" dominant-baseline="central">
+                {selectedTrack.bpm} BPM
+              </text>
+            )}
+          </g>
+        )}
       </svg>
       <figcaption class="legend">
         <span class="legend-item">

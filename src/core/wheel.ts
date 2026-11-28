@@ -87,6 +87,14 @@ export interface WheelLayout {
   outerR: number;
 }
 
+/** Half the width of the band a key's wedge and tick live in, centred on its ring radius. */
+export const BAND_HALF = 28;
+
+/** A tick's radial length at weight 0 and at weight 1 (weight is a key's track count over the
+ * library's busiest key). Never zero: an empty key still reads as a key, just a bare sliver. */
+const TICK_MIN = 3;
+const TICK_MAX = 20;
+
 const ringRadius = (mode: KeyCode['mode'], layout: WheelLayout): number => (mode === 'minor' ? layout.innerR : layout.outerR);
 
 function segmentAngles(key: KeyCode): { start: number; end: number; mid: number } {
@@ -103,12 +111,7 @@ export function keyPoint(key: KeyCode, layout: WheelLayout): { x: number; y: num
   return { x: layout.center + r * Math.cos(mid), y: layout.center + r * Math.sin(mid) };
 }
 
-/** SVG path for the donut wedge of one key's segment. */
-export function segmentPath(key: KeyCode, layout: WheelLayout, ringWidth: number): string {
-  const { start, end } = segmentAngles(key);
-  const r = ringRadius(key.mode, layout);
-  const rOuter = r + ringWidth / 2;
-  const rInner = r - ringWidth / 2;
+function wedgePath(layout: WheelLayout, start: number, end: number, rInner: number, rOuter: number): string {
   const at = (radius: number, angle: number): string => `${layout.center + radius * Math.cos(angle)} ${layout.center + radius * Math.sin(angle)}`;
   return [
     `M ${at(rInner, start)}`,
@@ -118,6 +121,28 @@ export function segmentPath(key: KeyCode, layout: WheelLayout, ringWidth: number
     `A ${rInner} ${rInner} 0 0 0 ${at(rInner, start)}`,
     'Z',
   ].join(' ');
+}
+
+/** SVG path for the full wedge of one key's segment: a transparent click and focus target the size
+ * of its whole band, centred on its ring radius. The visible mark for a key is drawn by tickPath. */
+export function segmentPath(key: KeyCode, layout: WheelLayout, ringWidth = BAND_HALF * 2): string {
+  const { start, end } = segmentAngles(key);
+  const r = ringRadius(key.mode, layout);
+  return wedgePath(layout, start, end, r - ringWidth / 2, r + ringWidth / 2);
+}
+
+/**
+ * SVG path for a key's tick: a thin arc flush with the outer edge of its band, whose radial length
+ * stands in for how many tracks sit in that key. This is what makes the wheel read as a ring of 24
+ * keys rather than a filled disc or (once a track is selected) a star of lines through the centre:
+ * only this sliver per key carries weight, and the label in the middle of the band is never covered.
+ */
+export function tickPath(key: KeyCode, layout: WheelLayout, weight: number): string {
+  const { start, end } = segmentAngles(key);
+  const r = ringRadius(key.mode, layout);
+  const outer = r + BAND_HALF;
+  const length = TICK_MIN + (TICK_MAX - TICK_MIN) * Math.max(0, Math.min(1, weight));
+  return wedgePath(layout, start + 0.02, end - 0.02, outer - length, outer);
 }
 
 /** A gentle curve between two key points, so arcs through the centre do not overlap the hub. */

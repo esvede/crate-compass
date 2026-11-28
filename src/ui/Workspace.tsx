@@ -173,15 +173,20 @@ export function Workspace(props: { library: Library; onReset: () => void; onLibr
         {tab === 'library' && <LibraryView library={library} notation={notation} selectedId={selectedId} onSelect={selectAndShowNext} />}
         {tab === 'records' && <RecordView library={library} notation={notation} onSelect={selectAndShowNext} />}
         {tab === 'next' && (
-          <NextTrackPanel
-            library={library}
-            notation={notation}
-            pitchRange={pitchRange}
-            selectedId={selectedId}
-            onSelect={setSelectedId}
-            onClear={() => setSelectedId(null)}
-            onLibraryChange={props.onLibraryChange}
-          />
+          <div class="next-work">
+            <LibraryView library={library} notation={notation} selectedId={selectedId} onSelect={setSelectedId} />
+            <div class="next-panel">
+              <NextTrackPanel
+                library={library}
+                notation={notation}
+                pitchRange={pitchRange}
+                selectedId={selectedId}
+                onSelect={setSelectedId}
+                onClear={() => setSelectedId(null)}
+                onLibraryChange={props.onLibraryChange}
+              />
+            </div>
+          </div>
         )}
         {tab === 'wheel' && <KeyWheelView library={library} notation={notation} selectedId={selectedId} onSelect={setSelectedId} />}
         {tab === 'set' && <SetBuilderView library={library} notation={notation} pitchRange={pitchRange} set={set} onChange={updateSet} />}
