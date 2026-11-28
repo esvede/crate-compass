@@ -10,28 +10,33 @@ All notable changes to Crate Compass.
   jump does, counts how many of its tracks are in tempo, and shows the edges of the cards under the front one.
 - Flipping a pile is the digging: the mouse wheel, a drag or the arrow keys lift the front card and send it to the
   back in about 450ms. Hovering a pile with a mouse fans it open so the cards behind are readable, the card under the
-  pointer comes to the top and glows in its colour, and clicking one flies it to the middle while the old middle steps
+  pointer comes to the top and glows in its colour (a slow sweep up or down reaches every card), and clicking one flies it to the middle while the old middle steps
   back into the trail at the top (one click, or Backspace, to walk back). The trail stays when you look at another tab.
-- Every card shows the pitch the next track needs to run with the one in the middle, on the pitch range picked in the
-  header, or says the fader does not reach.
+- Every card has one tempo line, in pitch on your fader: "same tempo", "pitch -6.6%", "half time, pitch +2.9%", or
+  "beyond ±10%" when the pitch range picked in the header does not reach. Next to it stands the card's own BPM, never a
+  BPM difference. In tempo means the same as everywhere else in the app: the fader reaches it.
 - One tint per kind of jump, on the border, the label, the mark and the glow, with the label always present so colour
   is never the only carrier. Every one of them measured against both page backgrounds at WCAG AA or better
   (`scripts/contrast.mjs`, lowest 4.59:1).
 - No lines at rest; one soft line from the middle to the pile under the pointer.
 - A card met for the first time gets a short ring in its colour, and the board keeps a quiet "uncovered" count.
-- Settings that are remembered across reloads (localStorage): which jumps are on, the BPM tolerance, how deep a pile
-  goes, playing without key lock, and a Reset. The three counters (matches, in tempo, off tempo) also work as a quick
-  filter.
-- No key lock moved onto the Dig screen: set a pitch, the middle says which key the record lands in (or which two it
-  sits between), and the piles are dug around that key and tempo.
+- Settings that are remembered across reloads (localStorage): which jumps are on, how deep a pile goes, playing without
+  key lock, and a Reset. How strict the tempo is, is the pitch range in the header, which the in-tempo counter names.
+  The three counters (matches, in tempo, off tempo) also work as a quick filter.
+- No key lock moved onto the Dig screen: type a pitch (a minus sign and a decimal comma both work, the arrow keys step
+  it), the middle says which key the record lands in (or which two it sits between), and the piles are dug around that
+  key and tempo. A card whose pitch moves its key says where it lands ("lands in 1A") or "between keys".
 - Edit the key, the BPM or the place on a record of the track in the middle, in a small dialog under it; a track you
   corrected is marked "entered by you".
-- The Next track tab is gone. What only it offered lives on the Dig screen now: no key lock, the pitch tip and the
-  edit dialog, and picking the next track is a click on a card. Its "safe only" and "energy up or down" filters did
-  not come along; the kinds of jump on the Dig screen take their place.
+- The Next track tab is gone. What only it offered lives on the Dig screen now: no key lock and the edit dialog, the
+  tempo pitch on every card and the key a record lands in without key lock, and picking the next track is a click on
+  a card. Its "safe only" and "energy up or down" filters did not come along; the kinds of jump on the Dig screen take
+  their place. Neither did its suggestion to pitch into another key on purpose.
 - Samples and one-shots (no key, plus a sampler folder, a name like SNARE9 or CLAP, or a length under 30 seconds) are
   recognised and hidden behind a visible count with a pill to show them. A record with no key and no BPM, as in every
   Discogs collection and most M3U playlists, is not a sample.
+- On a screen lower than 900px, such as a laptop at 1366x768, all five piles fit without a scroll, hints open
+  included: every pile fans downward there, and the board above the table packs tighter.
 - On a phone: the middle on top and scrolled into view when you tap a track, one pile at a time, a pill row or a swipe
   to change kind, a tap on the header to fan a pile open and another to close it, and the sliders under a Settings
   button. A tap never fans a pile on its own, so it always lands on the card you tapped.
@@ -50,6 +55,8 @@ All notable changes to Crate Compass.
 - `text-wrap: pretty` on paragraphs, list items and subheadings, and no width that could break a short line.
 - The "Playlist or tag" filter only matched anything on a Discogs import; it is now shown only when the library
   actually carries tags.
+- The fans of the bottom row stay on the table instead of running over the footer, and the "rel" mark stays inside
+  its circle on the Relative pill.
 - The key wheel is interactive in the same language as the Dig board: hovering a key lights it and fills the list
   beside it, clicking keeps that list. The arcs between keys are gone: they ran straight over the labels.
 - The repository holds only the product: the old `legacy/` prototype is removed, and `docs/screenshots` holds just the

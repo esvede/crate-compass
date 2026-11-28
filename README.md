@@ -12,9 +12,9 @@ one out, and it becomes the new middle. Everything runs in your browser: nothing
   of its jump around the wheel. Every pile says in one sentence what that jump does, and counts how many of its tracks
   are in tempo. Scroll, drag or arrow through a pile to flip the front card to the back; hover it (or tap its header on
   a phone) to fan it open and read what is behind. Click a card and it flies to the middle, with a trail at the top to
-  walk back. Every card says how much pitch it needs on your fader.
-- **Your own settings**, remembered: which jumps you want to see, how far the tempo may be off, how deep a pile goes,
-  and whether you play without key lock. The three counters at the top (matches, in tempo, off tempo) double as a
+  walk back. Every card says, in one line, how much pitch it needs on your fader.
+- **Your own settings**, remembered: which jumps you want to see, how deep a pile goes, and whether you play without
+  key lock. In tempo means your pitch fader reaches it, on the range you pick in the header. The three counters at the top (matches, in tempo, off tempo) double as a
   quick filter.
 - **Samples and one-shots** are recognised and hidden behind a count, so SNARE9 and CLAP stay out of the way.
 - **A library view** with search and filters, built to stay smooth at 10,000 tracks.
@@ -23,7 +23,7 @@ one out, and it becomes the new middle. Everything runs in your browser: nothing
   with a graph search, run a health check, and export to rekordbox XML, M3U8, CSV or a printable set list.
 - **For vinyl**: side, position, RPM and record fields, a small edit dialog under the track in the middle for a key, a
   BPM or a place on a record the file never had, a pitch-fader range setting, a "no key lock" setting that shows the
-  key a record lands in at a given pitch and digs around that key, and a records view grouped by the record a track
+  key a record lands in at a given pitch, digs around that key and marks the cards whose key the pitch would move, and a records view grouped by the record a track
   sits on.
 - **Light and dark**, following your system until you pick one, and then remembering your pick.
 

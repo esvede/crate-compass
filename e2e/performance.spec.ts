@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 
 /**
- * Phase 2's "done when" asks for scroll and hover to stay smooth on the 10,000-track demo. The
+ * Scroll and hover have to stay smooth on the 10,000-track demo. The
  * interval between animation frames is not a usable signal for that: at a steady 60 Hz it sits
  * near 16.7 ms whether the main thread did 1 ms or 15 ms of work that frame, so it cannot tell a
  * calm frame from one that is merely not yet janky. The `longtask` performance entry reports the
