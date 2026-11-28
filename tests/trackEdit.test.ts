@@ -80,6 +80,38 @@ describe('vinyl entry', () => {
     expect(grouped[0]?.tracks.map((t) => t.id)).toEqual(['a', 'b']);
   });
 
+  it('keeps the album from the file and the record it was imported as', () => {
+    const imported = track({
+      id: 'a',
+      album: 'Tidewater Notes',
+      source: { format: 'discogs-csv', discogsId: '90000001' },
+    });
+    const edited = applyManualEdit(imported, { vinyl: { record: 'Untitled' } });
+    expect(edited.album).toBe('Tidewater Notes');
+    expect(edited.vinyl?.record).toBe('Untitled');
+    // The record it came in as is the record it stays: the typed name is not its identity.
+    expect(releaseKey(edited)).toBe('discogs:90000001');
+    expect(groupByRelease([edited])[0]?.title).toBe('Untitled');
+  });
+
+  it('never merges two different records that happen to share a name', () => {
+    const one = applyManualEdit(
+      track({ id: 'a', album: 'One', source: { format: 'discogs-csv', discogsId: '1' } }),
+      { vinyl: { record: 'Untitled' } },
+    );
+    const other = applyManualEdit(
+      track({ id: 'b', album: 'Other', source: { format: 'discogs-csv', discogsId: '2' } }),
+      { vinyl: { record: 'Untitled' } },
+    );
+    expect(groupByRelease([one, other])).toHaveLength(2);
+  });
+
+  it('still gives a track with nothing to go on a record of its own name', () => {
+    const t = applyManualEdit(track({ id: 'a' }), { vinyl: { record: 'White Label' } });
+    expect(t.album).toBe('White Label');
+    expect(releaseKey(t)).toBe('manual:white label');
+  });
+
   it('keeps the vinyl fields already there when only one of them is entered', () => {
     const t = applyManualEdit(track({ vinyl: { side: 'A', rpm: 45 } }), { vinyl: { position: '3' } });
     expect(t.vinyl).toMatchObject({ side: 'A', rpm: 45, position: '3' });

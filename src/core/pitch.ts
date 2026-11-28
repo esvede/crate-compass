@@ -71,6 +71,17 @@ export function compareBpm(fromBpm: number | undefined, toBpm: number | undefine
   return best;
 }
 
+/**
+ * The one tempo rule for a single step: the pitch the DJ has to set on the next track to run it
+ * with the current one has to fit inside the fader range they picked. A missing tempo on either
+ * side is no evidence either way, so it passes. The matcher and the router both ask this one
+ * question, so every step the matcher offers is a step the router may use, and the other way around.
+ */
+export function tempoFitsRange(fromBpm: number | undefined, toBpm: number | undefined, range: number = DEFAULT_PITCH_RANGE): boolean {
+  const match = compareBpm(fromBpm, toBpm, range);
+  return match === null || match.compatible;
+}
+
 export function formatPitch(pitchPercent: number): string {
   const rounded = Math.round(pitchPercent * 10) / 10;
   if (rounded === 0) return '0%';

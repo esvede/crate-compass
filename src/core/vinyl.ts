@@ -9,7 +9,17 @@ export const VINYL_FORMATS: readonly VinylFormat[] = ['LP', '12"', '7"'];
  */
 export function releaseKey(track: Track): string | null {
   if (!track.vinyl) return null;
-  if (track.vinyl.releaseId) return track.vinyl.releaseId;
+  return importedReleaseKey(track);
+}
+
+/**
+ * The record this track came in as, as far as the file says: its own release id, the Discogs
+ * release, or the catalogue number. Null when the file named no record at all. Unlike `releaseKey`
+ * this does not ask whether the track already carries vinyl fields, so it can be asked before a DJ
+ * fills the first one in.
+ */
+export function importedReleaseKey(track: Track): string | null {
+  if (track.vinyl?.releaseId) return track.vinyl.releaseId;
   if (track.source.discogsId) return `discogs:${track.source.discogsId}`;
   if (track.catalogNumber) return `catalog:${track.catalogNumber}`;
   return null;
@@ -48,9 +58,12 @@ export function groupByRelease(tracks: readonly Track[]): RecordGroup[] {
       (a, b) => (a.vinyl?.side ?? '').localeCompare(b.vinyl?.side ?? '') || positionOrder(a.vinyl?.position) - positionOrder(b.vinyl?.position),
     );
     const first = ordered[0] as Track;
+    // The name the DJ gave the record wins over the album from the file: it is what they look for
+    // in their crate. Falling back to the album, and to the track title for a one-track record.
+    const named = ordered.find((t) => t.vinyl?.record)?.vinyl?.record;
     result.push({
       key,
-      title: first.album ?? first.title,
+      title: named ?? first.album ?? first.title,
       tracks: ordered,
       ...(first.artist ? { artist: first.artist } : {}),
       ...(first.label !== undefined ? { label: first.label } : {}),

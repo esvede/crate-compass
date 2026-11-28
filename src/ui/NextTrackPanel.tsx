@@ -3,6 +3,7 @@ import type { JSX } from 'preact';
 import { formatKey, transpose } from '../core/keys';
 import type { KeyNotation } from '../core/keys';
 import { findMatches, SAFE_SCORE } from '../core/matcher';
+import { releaseKey } from '../core/vinyl';
 import type { Match } from '../core/matcher';
 import { BETWEEN_KEYS_CENTS, formatPitch, keyAtPitch } from '../core/pitch';
 import type { PitchRange } from '../core/pitch';
@@ -94,7 +95,8 @@ function vinylSummary(track: Track): string {
   const parts: string[] = [];
   if (track.vinyl?.side) parts.push(`side ${track.vinyl.side}`);
   if (track.vinyl?.position) parts.push(`position ${track.vinyl.position}`);
-  if (track.album && track.vinyl?.releaseId) parts.push(`on ${track.album}`);
+  const name = track.vinyl?.record ?? track.album;
+  if (name && releaseKey(track) !== null) parts.push(`on ${name}`);
   return parts.join(', ');
 }
 
@@ -251,7 +253,7 @@ function ManualEntry(props: {
           type="text"
           aria-label="Record this track is on"
           list="manual-records"
-          placeholder={(props.track.vinyl?.releaseId ? props.track.album : undefined) ?? 'e.g. Blue Lines'}
+          placeholder={props.track.vinyl?.record ?? (releaseKey(props.track) !== null ? props.track.album : undefined) ?? 'e.g. Blue Lines'}
           value={recordText}
           onInput={(e) => {
             setRecordText(e.currentTarget.value);
@@ -357,7 +359,11 @@ export function NextTrackPanel(props: {
 
   // Every record already named in this library, so a track can be put on one of them by name.
   const recordNames = [
-    ...new Set(library.tracks.filter((t) => t.vinyl?.releaseId && t.album).map((t) => t.album as string)),
+    ...new Set(
+      library.tracks
+        .map((t) => (releaseKey(t) !== null ? (t.vinyl?.record ?? t.album) : undefined))
+        .filter((name): name is string => !!name),
+    ),
   ].sort((a, b) => a.localeCompare(b));
 
   if (!from.key) {

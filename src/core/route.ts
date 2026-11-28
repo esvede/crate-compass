@@ -1,7 +1,7 @@
 import { transpose } from './keys';
 import { findMatches, isAcceptableMatch, isSameTrack, keyRelation, matchTracks } from './matcher';
 import type { Match, MatchOptions } from './matcher';
-import { compareBpm, DEFAULT_PITCH_RANGE, pitchForSemitones } from './pitch';
+import { compareBpm, DEFAULT_PITCH_RANGE, pitchForSemitones, tempoFitsRange } from './pitch';
 import type { KeyCode, Track } from './types';
 
 export interface RouteStep {
@@ -24,11 +24,16 @@ interface PartialPath {
   bpm: number | undefined;
 }
 
-/** How many partial routes stay in play after each step, and how many branches each one tries. */
+/** How many partial routes stay in play after each step, and how many branches each one tries.
+ * A library a DJ can hold in their head is searched wider: at 300 tracks that costs milliseconds,
+ * and the long bridges (six tracks and up) are where a narrow beam starts losing real routes. */
 const BEAM_WIDTH = 30;
+const BEAM_WIDTH_SMALL = 250;
 const BRANCH_FACTOR = 6;
-/** Branches per path at the join step. Every one of them completes a route, so a handful is plenty. */
+/** Fewest branches per path at the join step; with few paths in play it widens to COMPLETE_BEAM. */
 const JOIN_BRANCH = 6;
+/** How many finished paths may go into the completion step. Completing one costs one matchTracks. */
+const COMPLETE_BEAM = 600;
 /**
  * The step before the join is the decisive one: whatever it keeps is all the search can still join
  * onto the end track, and joining is cheap (one matchTracks per pair). So the beam widens there.
@@ -87,7 +92,13 @@ function tempoGap(from: number | undefined, to: number | undefined, range: numbe
  */
 function tempoReachable(from: number | undefined, to: number | undefined, range: number, hops = 1): boolean {
   if (from === undefined || to === undefined) return true;
-  return tempoGap(from, to, range) <= range * hops + 1e-9;
+  // One hop is the rule of a single step, shared with the matcher: more hops is the same rule
+  // stretched over the steps that are left, used only to prune.
+  if (hops === 1) return tempoFitsRange(from, to, range);
+  // Pitch compounds: two hops of 16 percent carry a tempo 34.6 percent up, not 32. Adding the
+  // percentages instead pruned away real routes that use almost the whole fader twice in a row.
+  const reach = ((1 + range / 100) ** hops - 1) * 100;
+  return tempoGap(from, to, range) <= reach + 1e-9;
 }
 
 /**
@@ -164,6 +175,72 @@ function buildKeyGraph(end: KeyCode, range: number): KeyGraph {
   return { hopsToEnd, costToEnd };
 }
 
+/** First index in a list sorted by tempo whose tempo is not below `bpm`. */
+function lowerBound(list: readonly Track[], bpm: number): number {
+  let lo = 0;
+  let hi = list.length;
+  for (;;) {
+    if (lo >= hi) return lo;
+    const mid = (lo + hi) >> 1;
+    if (((list[mid] as Track).bpm ?? Infinity) < bpm) lo = mid + 1;
+    else hi = mid;
+  }
+}
+
+/**
+ * Fill the pool with the tracks of one key that sit nearest the tempos this step is aiming for, by
+ * walking outwards from each of them. Taking the first tracks of a key in library order instead
+ * lost routes on a big library, because the track that carries the stride can sit anywhere in the
+ * file; walking out from the tempo costs the same handful of reads whatever the key holds.
+ */
+function fillFromKey(
+  list: readonly Track[],
+  eligible: (t: Track) => boolean,
+  cap: number,
+  ideals: readonly number[],
+  pool: Track[],
+): void {
+  if (ideals.length === 0 || list.length <= cap) {
+    for (const t of list) {
+      if (!eligible(t)) continue;
+      pool.push(t);
+      if (pool.length >= POOL_LIMIT) return;
+    }
+    return;
+  }
+  const taken = new Set<string>();
+  const perIdeal = Math.max(1, Math.ceil(cap / ideals.length));
+  for (const ideal of ideals) {
+    let right = lowerBound(list, ideal);
+    let left = right - 1;
+    let added = 0;
+    for (;;) {
+      if (added >= perIdeal || (left < 0 && right >= list.length)) break;
+      const onLeft = left >= 0 ? (list[left] as Track) : null;
+      const onRight = right < list.length ? (list[right] as Track) : null;
+      let track: Track;
+      if (!onRight) {
+        track = onLeft as Track;
+        left--;
+      } else if (!onLeft) {
+        track = onRight;
+        right++;
+      } else if (onRight.bpm === undefined || Math.abs((onLeft.bpm as number) - ideal) <= Math.abs(onRight.bpm - ideal)) {
+        track = onLeft;
+        left--;
+      } else {
+        track = onRight;
+        right++;
+      }
+      if (taken.has(track.id) || !eligible(track)) continue;
+      taken.add(track.id);
+      pool.push(track);
+      added++;
+      if (pool.length >= POOL_LIMIT) return;
+    }
+  }
+}
+
 /**
  * The smoothest way from `start` to `end` in exactly `length` tracks, through the compatibility
  * graph of the library (an edge exists where `matchTracks` finds a fit). A beam search, not an
@@ -208,6 +285,8 @@ export function findRoutes(
   }
   if (endIds.size === 0) return [];
 
+  // Sorted by tempo, with the tracks that have none at the end: that is what lets the pool be
+  // filled with the tracks nearest the tempo this step is aiming for, without reading the whole key.
   const tracksByKey = new Map<string, Track[]>();
   for (const t of usable) {
     const id = keyId(t.key as KeyCode);
@@ -215,13 +294,29 @@ export function findRoutes(
     list.push(t);
     tracksByKey.set(id, list);
   }
+  for (const list of tracksByKey.values()) {
+    list.sort((a, b) => (a.bpm ?? Infinity) - (b.bpm ?? Infinity));
+  }
 
   const joinBeam = usable.length <= SMALL_LIBRARY ? JOIN_BEAM_SMALL : JOIN_BEAM_LARGE;
+  const stepBeam = usable.length <= SMALL_LIBRARY ? BEAM_WIDTH_SMALL : BEAM_WIDTH;
   /** How badly a tempo still misses the end tempo, with the hops left to fix it. */
   const tempoTerm = (bpm: number | undefined, hops: number): number => {
     const gap = tempoGap(bpm, end.bpm, range);
     if (gap === 0) return 0;
     return TEMPO_WEIGHT * Math.min(1, gap / (range * Math.max(1, hops)));
+  };
+
+  /**
+   * The tempo a step should ideally land on: the tempo still to cover, spread evenly over the hops
+   * that are left, in the same octave as the path so half and double time do not force a detour.
+   */
+  const idealBpms = (bpm: number | undefined, hops: number): number[] => {
+    if (bpm === undefined || bpm <= 0) return end.bpm === undefined ? [] : [end.bpm];
+    if (end.bpm === undefined || end.bpm <= 0 || hops <= 0) return [bpm];
+    // Landing on the end tempo at half or at double time is just as real a route as landing on it
+    // straight, and they ask for a completely different stride, so all three are aimed for.
+    return [end.bpm / 2, end.bpm, end.bpm * 2].map((target) => bpm * (target / bpm) ** (1 / hops));
   };
 
   let frontier: PartialPath[] = [{ trackIds: [start.id], cost: 0, lastKey: start.key, bpm: start.bpm }];
@@ -230,8 +325,13 @@ export function findRoutes(
     // Hops left from a track placed at this step to `end`, including the final hop into `end`.
     const remainingHops = intermediateSteps - step;
     const isJoinStep = remainingHops === 1;
-    const beamWidth = remainingHops === 2 ? joinBeam : BEAM_WIDTH;
-    const branch = isJoinStep ? JOIN_BRANCH : Math.max(BRANCH_FACTOR, Math.ceil(beamWidth / frontier.length));
+    // Paths that come out of the join step all fit into the end track already, and completing one
+    // is a single matchTracks. So that step is not narrowed to the beam width: ranking them away
+    // there was what lost the routes that walk a long way down in tempo and land at double time.
+    const beamWidth = remainingHops === 2 ? joinBeam : isJoinStep ? COMPLETE_BEAM : stepBeam;
+    const branch = isJoinStep
+      ? Math.max(JOIN_BRANCH, Math.ceil(COMPLETE_BEAM / frontier.length))
+      : Math.max(BRANCH_FACTOR, Math.ceil(beamWidth / frontier.length));
     const next: PartialPath[] = [];
     for (const path of frontier) {
       const lastId = path.trackIds[path.trackIds.length - 1] as string;
@@ -245,21 +345,25 @@ export function findRoutes(
         .filter((r) => Number.isFinite(r.estimate))
         .sort((a, b) => a.estimate - b.estimate);
 
+      // The tempo this step should ideally land on: one even stride of the tempo that is still to
+      // be covered. Taking the first tracks of a key in library order instead lost routes that walk
+      // down in big steps (130 to 113 to 98 to 171 at half time), because the track that carries
+      // the stride can sit anywhere in the file.
+      const ideals = idealBpms(path.bpm, remainingHops);
+      const cap = isJoinStep ? TRACKS_PER_KEY_JOIN : TRACKS_PER_KEY;
+      const eligible = (t: Track): boolean => {
+        if (used.has(t.id)) return false;
+        // On the last intermediate step, only tracks that already fit into the end track.
+        if (isJoinStep && !endIds.has(t.id)) return false;
+        // One hop from here, and still able to reach the end tempo in the hops that are left.
+        if (!tempoReachable(path.bpm, t.bpm, range)) return false;
+        // A track without a BPM of its own carries the tempo of the path, it does not erase it.
+        return tempoReachable(t.bpm ?? path.bpm, end.bpm, range, remainingHops);
+      };
       const pool: Track[] = [];
       for (const { key } of rankedKeys) {
         if (pool.length >= POOL_LIMIT) break;
-        let added = 0;
-        for (const t of tracksByKey.get(keyId(key)) ?? []) {
-          if (used.has(t.id)) continue;
-          // On the last intermediate step, only tracks that already fit into the end track.
-          if (isJoinStep && !endIds.has(t.id)) continue;
-          // One hop from here, and still able to reach the end tempo in the hops that are left.
-          if (!tempoReachable(path.bpm, t.bpm, range)) continue;
-          // A track without a BPM of its own carries the tempo of the path, it does not erase it.
-          if (!tempoReachable(t.bpm ?? path.bpm, end.bpm, range, remainingHops)) continue;
-          pool.push(t);
-          if (++added >= (isJoinStep ? TRACKS_PER_KEY_JOIN : TRACKS_PER_KEY) || pool.length >= POOL_LIMIT) break;
-        }
+        fillFromKey(tracksByKey.get(keyId(key)) ?? [], eligible, cap, ideals, pool);
       }
 
       const candidates = findMatches(last, pool, options)

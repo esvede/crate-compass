@@ -38,7 +38,8 @@ export interface Track {
   catalogNumber?: string;
   year?: number;
   source: { format: SourceFormat; path?: string; discogsId?: string };
-  vinyl?: { side?: string; position?: string; rpm?: 33 | 45 | 78; format?: VinylFormat; releaseId?: string };
+  /** `record` is the name the DJ gave this record: it never overwrites the album from the file. */
+  vinyl?: { side?: string; position?: string; rpm?: 33 | 45 | 78; format?: VinylFormat; releaseId?: string; record?: string };
   tags: string[];
   flags: TrackFlag[];
 }

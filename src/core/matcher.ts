@@ -1,7 +1,7 @@
 import { formatKey, sameKey, transpose, wheelNumber } from './keys';
 import type { KeyNotation } from './keys';
 import { normText } from './normalize';
-import { compareBpm, DEFAULT_PITCH_RANGE, formatPitch, pitchForSemitones } from './pitch';
+import { compareBpm, DEFAULT_PITCH_RANGE, formatPitch, pitchForSemitones, tempoFitsRange } from './pitch';
 import type { BpmMatch } from './pitch';
 import type { KeyCode, Track } from './types';
 
@@ -158,7 +158,11 @@ export function pitchTip(
     const relation = keyRelation(from.key, landsIn);
     if (!relation) continue;
     if (from.bpm && to.bpm) {
-      // After the pitch change the tempos must nearly line up: more correction would detune the key again.
+      // The same tempo rule the router uses: the pitch the DJ really has to set to run these two
+      // together is the one that lines the tempos up, and that one has to fit on the fader. Without
+      // this a tip was offered at "key jump plus slack" (7.14% on a fader of 6), which no DJ can set.
+      if (!options.includeBpmMismatch && !tempoFitsRange(from.bpm, to.bpm, range)) continue;
+      // And that pitch has to land close enough to the whole semitone, or the key is detuned again.
       const after = compareBpm(from.bpm, to.bpm * (1 + pitchPercent / 100), range);
       if (!after || Math.abs(after.pitchPercent) > TIP_TEMPO_SLACK) continue;
     }

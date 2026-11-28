@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { formatKey, parseKey } from '../src/core/keys';
 import { compatibleKeys, findMatches, keyRelation, matchTracks, pitchTip } from '../src/core/matcher';
+import { PITCH_RANGES, tempoFitsRange } from '../src/core/pitch';
+import { generateDemoLibrary } from '../src/demo/generate';
 import type { KeyCode, Track } from '../src/core/types';
 
 const k = (text: string): KeyCode => parseKey(text) as KeyCode;
@@ -167,6 +169,18 @@ describe('pitchTip', () => {
     expect(pitchTip(track('a', '8A', 128), track('b', '1A', 128))).toBeNull();
   });
 
+  it('offers no step the DJ cannot reach on the fader', () => {
+    const from = track('a', '8A', 128);
+    // Lining these two up takes +7.1% pitch, which is past a fader of 6 even though the key jump
+    // it has to land on (one semitone, 5.9%) fits. The DJ cannot set it, so it is not offered.
+    const to = track('b', '1A', 119.5);
+    expect(pitchTip(from, to, { pitchRange: 6 })).toBeNull();
+    expect(matchTracks(from, to, { pitchRange: 6 })).toBeNull();
+    expect(findMatches(from, [to], { pitchRange: 6 })).toEqual([]);
+    // One fader up it is within reach, so the same tip comes back.
+    expect(pitchTip(from, to, { pitchRange: 8 })?.pitchPercent).toBeCloseTo(5.95, 2);
+  });
+
   it('respects the pitch range', () => {
     const from = track('a', '8A');
     const to = track('b', '6A'); // two semitones below 8A
@@ -178,5 +192,23 @@ describe('pitchTip', () => {
 
   it('needs both keys', () => {
     expect(pitchTip(track('a', null), track('b', '8A'))).toBeNull();
+  });
+});
+
+describe('one tempo rule for a step', () => {
+  // The router prunes on tempoFitsRange, so anything the matcher offers that fails it is a step
+  // the DJ is shown but the bridge tool will never use: the two have to answer the same question.
+  const tracks = generateDemoLibrary(300).tracks.filter((t) => t.key).slice(0, 120);
+
+  it.each(PITCH_RANGES)('every match the matcher offers fits the fader at range %i', (range) => {
+    const options = { pitchRange: range };
+    let offered = 0;
+    for (const from of tracks) {
+      for (const match of findMatches(from, tracks, options)) {
+        offered++;
+        expect(tempoFitsRange(from.bpm, match.track.bpm, range)).toBe(true);
+      }
+    }
+    expect(offered).toBeGreaterThan(100);
   });
 });

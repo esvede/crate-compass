@@ -6,7 +6,7 @@ import { DEFAULT_PITCH_RANGE, pitchRangeLabel, PITCH_RANGES } from '../core/pitc
 import type { PitchRange } from '../core/pitch';
 import type { DjSet, Library } from '../core/types';
 import { loadSets, loadSettings, saveSets, saveSettings } from '../storage/db';
-import { plural } from './format';
+import { plural, trackLabel, trackMeta } from './format';
 import { KeyWheelView } from './KeyWheelView';
 import { LibraryView } from './LibraryView';
 import { NextTrackPanel } from './NextTrackPanel';
@@ -183,6 +183,33 @@ export function Workspace(props: { library: Library; onReset: () => void; onLibr
         {tab === 'wheel' && <KeyWheelView library={library} notation={notation} selectedId={selectedId} onSelect={setSelectedId} />}
         {tab === 'set' && <SetBuilderView library={library} notation={notation} pitchRange={pitchRange} set={set} onChange={updateSet} />}
       </div>
+      <PrintList library={library} set={set} notation={notation} />
+    </div>
+  );
+}
+
+/**
+ * The set list as it goes on paper. It lives here, outside the tab panels, because Ctrl+P works on
+ * whatever tab the DJ happens to be on: when this only existed inside the set builder, printing
+ * from the library put a half dark screenshot of the app on the page instead of the set.
+ */
+function PrintList(props: { library: Library; set: DjSet; notation: KeyNotation }): JSX.Element {
+  const byId = new Map(props.library.tracks.map((t) => [t.id, t]));
+  const tracks = props.set.items.map((i) => byId.get(i.trackId)).filter((t): t is NonNullable<typeof t> => !!t);
+  return (
+    <div class="print-only">
+      <h2>{props.set.name || 'My set'}</h2>
+      {tracks.length === 0 ? (
+        <p>This set is empty. Add tracks on the Set builder tab, then print again.</p>
+      ) : (
+        <ol>
+          {tracks.map((t) => (
+            <li key={t.id}>
+              {trackLabel(t)} - {trackMeta(t, props.notation)}
+            </li>
+          ))}
+        </ol>
+      )}
     </div>
   );
 }

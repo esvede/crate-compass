@@ -59,6 +59,29 @@ describe('export round trips', () => {
     expect(parsed.tracks[0]?.source.path).toBe(tracks[0]?.source.path);
   });
 
+  it('rekordbox XML survives a path and a title with a line break in them', () => {
+    const odd: Track = {
+      id: 't9',
+      title: 'Line\nBreak',
+      artist: 'Tab\tMan',
+      source: { format: 'rekordbox-xml', path: '/Users/demo/Music/odd\nname.mp3' },
+      tags: [],
+      flags: [],
+    };
+    const xml = exportRekordboxXml('My\nset', [odd]);
+    // An XML reader turns a literal line break inside an attribute into a space, so it may not be
+    // written as one: the file has to carry the character reference.
+    const trackLine = xml.split('\n').find((line) => line.includes('<TRACK TrackID')) as string;
+    expect(trackLine).toContain('Name="Line&#10;Break"');
+    expect(trackLine).toContain('Artist="Tab&#9;Man"');
+
+    const parsed = importText(xml);
+    // The path comes back exactly: it is the one field a DJ cannot have tidied up for them.
+    expect(parsed.tracks[0]?.source.path).toBe(odd.source.path);
+    // Titles and artists are tidied on import (see `clean` in src/import/common.ts): one space.
+    expect(parsed.tracks[0]?.title).toBe('Line Break');
+  });
+
   it('M3U8 re-imports the artist and title from the EXTINF label, in order', () => {
     const m3u8 = exportM3u8(tracks);
     expect(m3u8.startsWith('#EXTM3U\n')).toBe(true);

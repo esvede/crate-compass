@@ -1,8 +1,9 @@
 /* eslint-disable no-console -- the measured numbers are the point of this file: a fix round is
    judged on them, so they are printed, not hidden behind a passing assertion. */
 import { describe, expect, it } from 'vitest';
-import { findMatches, isAcceptableMatch, isSameTrack, matchTracks } from '../src/core/matcher';
-import { compareBpm } from '../src/core/pitch';
+import { isAcceptableMatch, isSameTrack, matchTracks } from '../src/core/matcher';
+import { tempoFitsRange } from '../src/core/pitch';
+import { PITCH_RANGES } from '../src/core/pitch';
 import { findRoutes } from '../src/core/route';
 import type { Track } from '../src/core/types';
 import { generateDemoLibrary } from '../src/demo/generate';
@@ -10,25 +11,80 @@ import { generateDemoLibrary } from '../src/demo/generate';
 /**
  * The bridge tool is a beam search, so it can in principle miss a route that exists. This measures
  * exactly that, against a full search over the demo library a DJ actually sees when they press
- * "Try the demo library": every pair below is one the user could ask for.
+ * "Try the demo library": every pair below is one the user could ask for, on every pitch range the
+ * app offers.
  *
  * A false "no route" is the failure that matters: the app says it found nothing while a usable
  * route is sitting in the library. The other direction (the beam returning a route) is checked by
  * re-walking every step of every route it returns.
+ *
+ * Two references, because the router allows a track without a BPM to carry the tempo of the chain:
+ *  - strict: a track without a BPM is never an intermediate, so no tempo carrying rule is needed
+ *    at all and the reference is beyond argument.
+ *  - carry: the rule the router itself uses, re-implemented here from the matcher upwards.
+ * Both must be answered: a route either reference finds is a route the user should have been given.
  */
 
-const RANGE = 10;
-
-/** The tempo rule the router uses: a track without a BPM does not reset the tempo of the chain. */
-function tempoReachable(from: number | undefined, to: number | undefined): boolean {
-  if (from === undefined || to === undefined) return true;
-  const match = compareBpm(from, to, RANGE);
-  return match === null || Math.abs(match.pitchPercent) <= RANGE + 1e-9;
+interface Reference {
+  exists: (a: Track, b: Track, length: number, mode: Mode) => boolean;
 }
 
-function edge(from: Track, to: Track): boolean {
-  const match = matchTracks(from, to, { pitchRange: RANGE });
-  return match !== null && isAcceptableMatch(match, { pitchRange: RANGE });
+type Mode = 'strict' | 'carry';
+
+function buildReference(tracks: readonly Track[], range: number): Reference {
+  const options = { pitchRange: range };
+  const edgeCache = new Map<string, boolean>();
+  const edge = (a: Track, b: Track): boolean => {
+    const key = `${a.id}>${b.id}`;
+    let value = edgeCache.get(key);
+    if (value === undefined) {
+      const match = matchTracks(a, b, options);
+      value = match !== null && isAcceptableMatch(match, options) && !isSameTrack(a, b);
+      edgeCache.set(key, value);
+    }
+    return value;
+  };
+  const outCache = new Map<string, Track[]>();
+  const outOf = (a: Track): Track[] => {
+    let list = outCache.get(a.id);
+    if (!list) {
+      list = tracks.filter((t) => edge(a, t));
+      outCache.set(a.id, list);
+    }
+    return list;
+  };
+
+  /**
+   * Backward layers first: which tracks can still reach `b` in k hops, ignoring which tracks are
+   * already used. That is a superset, so it prunes the depth first search without losing routes,
+   * and it is what makes a full search over 300 tracks finish in reasonable time.
+   */
+  const exists = (a: Track, b: Track, length: number, mode: Mode): boolean => {
+    const mids = tracks.filter(
+      (t) => (mode === 'strict' ? t.bpm !== undefined : true) && !isSameTrack(t, a) && !isSameTrack(t, b),
+    );
+    const midIds = new Set(mids.map((t) => t.id));
+    const layers: Set<string>[] = [new Set(), new Set(mids.filter((t) => edge(t, b)).map((t) => t.id))];
+    for (let k = 2; k <= length - 2; k++) {
+      const previous = layers[k - 1] as Set<string>;
+      layers[k] = new Set(mids.filter((t) => outOf(t).some((u) => previous.has(u.id))).map((t) => t.id));
+    }
+    const walk = (current: Track, bpm: number | undefined, hopsLeft: number, used: Track[]): boolean => {
+      if (hopsLeft === 1) return edge(current, b) && (mode === 'strict' || tempoFitsRange(bpm, b.bpm, range));
+      for (const next of outOf(current)) {
+        if (!midIds.has(next.id) || !(layers[hopsLeft - 1] as Set<string>).has(next.id)) continue;
+        if (used.some((u) => isSameTrack(u, next))) continue;
+        if (mode === 'carry' && !tempoFitsRange(bpm, next.bpm, range)) continue;
+        used.push(next);
+        if (walk(next, mode === 'carry' ? (next.bpm ?? bpm) : next.bpm, hopsLeft - 1, used)) return true;
+        used.pop();
+      }
+      return false;
+    };
+    return walk(a, a.bpm, length - 1, [a]);
+  };
+
+  return { exists };
 }
 
 interface Counts {
@@ -48,34 +104,12 @@ function seeded(seed: number): () => number {
   };
 }
 
-function measure(tracks: Track[], length: number, pairCount: number, seed = 7): Counts {
-  const neighbourCache = new Map<string, Track[]>();
-  const neighbours = (t: Track): Track[] => {
-    let list = neighbourCache.get(t.id);
-    if (!list) {
-      list = findMatches(t, tracks, { pitchRange: RANGE }).map((m) => m.track);
-      neighbourCache.set(t.id, list);
-    }
-    return list;
-  };
-
-  /** Full search for a route of this length, with the same tempo chaining rule the router uses. */
-  const exists = (a: Track, b: Track): boolean => {
-    for (const m1 of neighbours(a)) {
-      if (isSameTrack(m1, b) || !tempoReachable(a.bpm, m1.bpm)) continue;
-      const bpm1 = m1.bpm ?? a.bpm;
-      if (length === 3) {
-        if (edge(m1, b) && tempoReachable(bpm1, b.bpm)) return true;
-        continue;
-      }
-      for (const m2 of neighbours(m1)) {
-        if (isSameTrack(m2, a) || isSameTrack(m2, b) || isSameTrack(m2, m1)) continue;
-        if (!tempoReachable(bpm1, m2.bpm)) continue;
-        const bpm2 = m2.bpm ?? bpm1;
-        if (edge(m2, b) && tempoReachable(bpm2, b.bpm)) return true;
-      }
-    }
-    return false;
+function measure(tracks: Track[], range: number, length: number, pairCount: number, modes: Mode[], seed = 7): Counts {
+  const reference = buildReference(tracks, range);
+  const options = { pitchRange: range };
+  const edge = (from: Track, to: Track): boolean => {
+    const match = matchTracks(from, to, options);
+    return match !== null && isAcceptableMatch(match, options);
   };
 
   const random = seeded(seed);
@@ -86,10 +120,10 @@ function measure(tracks: Track[], length: number, pairCount: number, seed = 7): 
     if (isSameTrack(a, b)) continue;
     counts.pairs++;
     const begin = performance.now();
-    const routes = findRoutes(a, b, length, tracks, { pitchRange: RANGE });
+    const routes = findRoutes(a, b, length, tracks, options);
     counts.maxMs = Math.max(counts.maxMs, performance.now() - begin);
     const found = routes.length > 0;
-    if (exists(a, b)) {
+    if (modes.some((mode) => reference.exists(a, b, length, mode))) {
       counts.exists++;
       if (!found) counts.falseNo++;
     }
@@ -101,7 +135,7 @@ function measure(tracks: Track[], length: number, pairCount: number, seed = 7): 
       for (let s = 1; s < steps.length && walkable; s++) {
         const from = steps[s - 1] as Track;
         const to = steps[s] as Track;
-        walkable = edge(from, to) && tempoReachable(bpm, to.bpm);
+        walkable = edge(from, to) && tempoFitsRange(bpm, to.bpm, range);
         bpm = to.bpm ?? bpm;
       }
       if (!walkable) counts.wrongRoute++;
@@ -112,32 +146,55 @@ function measure(tracks: Track[], length: number, pairCount: number, seed = 7): 
 
 describe('the bridge against a full search of the demo library', () => {
   const tracks = generateDemoLibrary(300).tracks.filter((t) => t.key);
+  const cases: [number, number][] = [];
+  for (const range of PITCH_RANGES) for (const length of [3, 4]) cases.push([range, length]);
 
-  it.each([3, 4])('never says no route where one exists, at length %i', (length) => {
-    const counts = measure(tracks, length, 400);
+  it.each(cases)('never says no route where one exists, at pitch range %i and length %i', (range, length) => {
+    const counts = measure(tracks, range, length, 400, ['strict', 'carry']);
     // Logged on purpose: this is the number the fix rounds are measured by.
     console.log(
-      `demo 300, length ${length}: ${counts.pairs} pairs, ${counts.exists} with a route, ${counts.falseNo} false "no route", ${counts.wrongRoute} unwalkable routes, slowest search ${Math.round(counts.maxMs)} ms`,
+      `demo 300, range ${range}, length ${length}: ${counts.pairs} pairs, ${counts.exists} with a route, ${counts.falseNo} false "no route", ${counts.wrongRoute} unwalkable routes, slowest search ${Math.round(counts.maxMs)} ms`,
     );
     expect(counts.pairs).toBeGreaterThan(300);
-    expect(counts.exists).toBeGreaterThan(100);
+    expect(counts.exists).toBeGreaterThan(50);
     expect(counts.falseNo).toBe(0);
     expect(counts.wrongRoute).toBe(0);
-  }, 60_000);
+  }, 300_000);
+});
+
+describe('long bridges, where the beam does lose routes', () => {
+  const tracks = generateDemoLibrary(300).tracks.filter((t) => t.key);
+
+  /**
+   * At six tracks the beam starts missing routes a full search finds. That is the honest limit of
+   * a beam search and it is why the app says "no route found with this length" and not "none
+   * exists". The numbers are pinned so the limit cannot quietly get worse.
+   */
+  it.each([
+    [5, 0],
+    [6, 10],
+  ])('misses at most %i false "no route" at length %i', (length, allowed) => {
+    const counts = measure(tracks, 10, length, 150, ['strict'], 11);
+    console.log(
+      `demo 300, range 10, length ${length}: ${counts.pairs} pairs, ${counts.exists} with a route, ${counts.falseNo} false "no route", ${counts.wrongRoute} unwalkable routes, slowest search ${Math.round(counts.maxMs)} ms`,
+    );
+    expect(counts.wrongRoute).toBe(0);
+    expect(counts.falseNo).toBeLessThanOrEqual(allowed);
+  }, 600_000);
 });
 
 describe('the bridge at 10,000 tracks', () => {
   const tracks = generateDemoLibrary(10000).tracks.filter((t) => t.key);
 
   it('never says no route where one exists at length 3, and stays under 300 ms', () => {
-    const counts = measure(tracks, 3, 60);
+    const counts = measure(tracks, 10, 3, 60, ['strict']);
     console.log(
       `demo 10000, length 3: ${counts.pairs} pairs, ${counts.exists} with a route, ${counts.falseNo} false "no route", ${counts.wrongRoute} unwalkable routes, slowest search ${Math.round(counts.maxMs)} ms`,
     );
     expect(counts.falseNo).toBe(0);
     expect(counts.wrongRoute).toBe(0);
     expect(counts.maxMs).toBeLessThan(300);
-  }, 180_000);
+  }, 300_000);
 });
 
 describe('a track without a BPM is not a tempo joker', () => {

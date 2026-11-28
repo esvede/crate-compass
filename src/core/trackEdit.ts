@@ -1,4 +1,5 @@
 import { parseKey } from './keys';
+import { importedReleaseKey } from './vinyl';
 import { normText } from './normalize';
 import type { ImportReport, KeyCode, Library, Track } from './types';
 
@@ -73,14 +74,20 @@ export function applyManualEdit(track: Track, edit: ManualEdit): Track {
   }
   if (edit.vinyl) {
     const { side, position, record } = edit.vinyl;
+    // The record the file already identified stays that record: two different pressings can both
+    // be called "Untitled", and a name is not an identity. So a typed name only becomes the
+    // grouping id when the track carries no release id, Discogs id or catalogue number at all.
+    const keepsItsOwnId = importedReleaseKey(track) !== null;
     next.vinyl = {
       ...track.vinyl,
       ...(side !== undefined ? { side } : {}),
       ...(position !== undefined ? { position } : {}),
-      ...(record !== undefined ? { releaseId: manualReleaseId(record) } : {}),
+      ...(record !== undefined ? { record } : {}),
+      ...(record !== undefined && !keepsItsOwnId ? { releaseId: manualReleaseId(record) } : {}),
     };
-    // A record needs a name to show under, and for a vinyl track that name is the album.
-    if (record !== undefined) next.album = record;
+    // The album came out of the file and is not the DJ's to lose: it is only filled in when the
+    // track had none, and the typed name is kept beside it as the name of the record.
+    if (record !== undefined && (track.album === undefined || track.album === '')) next.album = record;
   }
   if (!flags.includes('manual-entry')) flags = [...flags, 'manual-entry'];
   next.flags = flags;

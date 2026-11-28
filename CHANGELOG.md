@@ -2,6 +2,27 @@
 
 All notable changes to Crate Compass, grouped by the phase in [PLAN.md](PLAN.md) that built them.
 
+## Fix round 3.3
+
+- One tempo rule for one step, shared by the matcher and the bridge search: a step is only offered when the pitch the
+  DJ has to set to run the two tracks together fits inside their fader. The pitch tip used to be offered at "key jump
+  plus a little", which could ask for 7.1% on a fader of 6.
+- The bridge search no longer adds pitch percentages when it looks ahead: two hops of 16% carry a tempo 34.6% up, not
+  32%, and the old sum pruned away real routes. It also picks the tracks of a key that sit nearest the tempo the step
+  is aiming for, instead of the first ones in the file, and lets every path that already fits the end track through to
+  the finish. Measured against a full search of the demo library: 0 false "no route" on all five pitch ranges at
+  length 3 and 4 (the round before: 10 and 11 at plus or minus 6, 5 and 5 at plus or minus 16). At six tracks the beam
+  still loses some: 6 of 135, down from 17.
+- Honest words when nothing is found: "No route found with this length", with what helps, and no claim about how big
+  a library is. A start or end track without a key is told plainly that no length will work. Changing the length drops
+  the answer that belonged to the old one instead of relabelling it.
+- Printing gives the set list from every tab, in light and in dark mode, and says the set is empty instead of printing
+  a blank page. Proved by reading the text back out of a real PDF, per tab and per mode.
+- Entering the name of a record no longer overwrites the album from the file, and no longer merges two different
+  records that happen to share a name like "Untitled": the release id the file gave stays.
+- rekordbox XML writes a line break or a tab inside a title, artist or playlist name as a character reference, so it
+  is not silently turned into a space.
+
 ## Fix round 3.2
 
 - Printing works again, in light and in dark mode. The print rules hid every ancestor of the set list as well, which

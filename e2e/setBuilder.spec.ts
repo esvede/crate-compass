@@ -54,7 +54,7 @@ test('"Clear set" asks first, and dismissing the confirmation keeps the set', as
   await expect(page.locator('.set-row')).toHaveCount(0);
 });
 
-test('the bridge tool searches both ends and either offers a route or says plainly that none exists', async ({ page }) => {
+test('the bridge tool searches both ends and either offers a route or says plainly that it found none', async ({ page }) => {
   await page.getByLabel('Start track').fill('a');
   await page.locator('.bridge-tool .pick-list button').first().click();
   await page.getByLabel('End track').fill('a');
@@ -62,13 +62,54 @@ test('the bridge tool searches both ends and either offers a route or says plain
   await page.getByRole('button', { name: 'Find route' }).click();
 
   const routeFound = page.locator('.route-option').first();
-  const noRoute = page.getByText(/No route of \d+ tracks? found between these two/);
+  const noRoute = page.getByText(/No route found with this length/);
   await expect(routeFound.or(noRoute)).toBeVisible();
 
   if (await routeFound.isVisible()) {
     await routeFound.getByRole('button', { name: 'Use this route' }).click();
     await expect(page.locator('.set-row').first()).toBeVisible();
   }
+});
+
+test('changing the length drops the answer that belonged to the old one', async ({ page }) => {
+  await page.getByLabel('Start track').fill('a');
+  await page.locator('.bridge-tool .pick-list button').first().click();
+  await page.getByLabel('End track').fill('a');
+  await page.locator('.bridge-tool .pick-list button').nth(1).click();
+  await page.getByRole('button', { name: 'Find route' }).click();
+
+  const routeFound = page.locator('.route-option').first();
+  const noRoute = page.getByText(/No route found with this length/);
+  await expect(routeFound.or(noRoute)).toBeVisible();
+
+  // The answer was about four tracks: with seven in the box it says nothing, so it is gone.
+  await page.getByLabel('Number of tracks in the bridge').fill('7');
+  await expect(routeFound).toBeHidden();
+  await expect(noRoute).toBeHidden();
+
+  await page.getByRole('button', { name: 'Find route' }).click();
+  await expect(routeFound.or(noRoute)).toBeVisible();
+});
+
+test('a track without a key is told it will never bridge, whatever the length', async ({ page }) => {
+  await page.getByRole('tab', { name: 'Report' }).click();
+  await page.getByRole('button', { name: 'Import another file' }).click();
+  await page.getByLabel('Library file').setInputFiles(fixture('library.csv'));
+  await page.getByRole('button', { name: /^Import \d+ rows$/ }).click();
+  await expect(page.locator('.stat').filter({ hasText: 'Tracks' }).locator('dd')).toHaveText('7');
+  await page.getByRole('tab', { name: 'Set builder' }).click();
+
+  // Brass Meridian is the row in that file with an empty key column.
+  await page.getByLabel('Start track').fill('Brass Meridian');
+  await page.locator('.bridge-tool .pick-list button').first().click();
+  await page.getByLabel('End track').fill('Glass Harbour');
+  await page.locator('.bridge-tool .pick-list button').first().click();
+
+  const keyless = page.getByText(/has no key, so no length will work/);
+  await expect(keyless).toBeVisible();
+  await page.getByRole('button', { name: 'Find route' }).click();
+  await expect(keyless).toBeVisible();
+  await expect(page.getByText(/No route found with this length/)).toBeHidden();
 });
 
 test('print only shows the set list, in black on white, with nothing left taking up space', async ({ page }) => {

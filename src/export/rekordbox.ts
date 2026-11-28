@@ -1,8 +1,21 @@
 import { formatKey } from '../core/keys';
 import type { Track } from '../core/types';
 
+/**
+ * Every attribute value here sits between double quotes, so the five markup characters have to go.
+ * A newline, a carriage return or a tab has to go as well, but for another reason: an XML reader
+ * turns a literal one inside an attribute into a plain space, so a title or a path written with a
+ * line break in it came back as a different title. As a character reference it survives.
+ */
 function xmlEscape(value: string): string {
-  return value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/\n/g, '&#10;')
+    .replace(/\r/g, '&#13;')
+    .replace(/\t/g, '&#9;');
 }
 
 /** rekordbox stores a file path as a "file://localhost" URL, percent-encoded. A Windows path (with

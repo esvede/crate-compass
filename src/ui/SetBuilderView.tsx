@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { JSX } from 'preact';
-import { formatKey } from '../core/keys';
 import type { KeyNotation } from '../core/keys';
 import { checkSetHealth } from '../core/health';
 import type { HealthIssue } from '../core/health';
@@ -15,19 +14,7 @@ import { vinylTransitionNote } from '../core/vinyl';
 import { exportCsv } from '../export/csv';
 import { exportM3u8 } from '../export/m3u8';
 import { exportRekordboxXml } from '../export/rekordbox';
-import { plural } from './format';
-
-function trackLabel(t: Track): string {
-  return `${t.artist === '' ? '' : `${t.artist}: `}${t.title}`;
-}
-
-function trackMeta(t: Track, notation: KeyNotation): string {
-  const parts: string[] = [];
-  parts.push(t.key ? formatKey(t.key, notation) : 'no key');
-  if (t.bpm !== undefined) parts.push(`${t.bpm} BPM`);
-  if (t.energy !== undefined) parts.push(`energy ${t.energy}`);
-  return parts.join(' - ');
-}
+import { plural, trackLabel, trackMeta } from './format';
 
 function download(filename: string, content: string, mime: string): void {
   const blob = new Blob([content], { type: mime });
@@ -127,21 +114,32 @@ function BridgeTool(props: {
   const [start, setStart] = useState<Track | null>(null);
   const [end, setEnd] = useState<Track | null>(null);
   const [length, setLength] = useState(4);
-  const [routes, setRoutes] = useState<Route[] | null>(null);
+  // The result belongs to the length it was searched with: after the DJ types another length the
+  // old answer says nothing about the new one, so it is dropped rather than relabelled.
+  const [result, setResult] = useState<{ length: number; routes: Route[] } | null>(null);
 
   const sameTrack = !!start && !!end && isSameTrack(start, end);
+  const keyless = [start, end].filter((t): t is Track => !!t && !t.key);
+
+  const pick = (which: 'start' | 'end', id: string): void => {
+    const track = props.library.tracks.find((t) => t.id === id) ?? null;
+    setResult(null);
+    if (which === 'start') setStart(track);
+    else setEnd(track);
+  };
 
   const search = (): void => {
     if (!start || !end || sameTrack) return;
-    setRoutes(findRoutes(start, end, length, props.library.tracks, { notation: props.notation, pitchRange: props.pitchRange }));
+    const routes = findRoutes(start, end, length, props.library.tracks, { notation: props.notation, pitchRange: props.pitchRange });
+    setResult({ length, routes });
   };
 
   return (
     <div class="bridge-tool">
       <p class="muted">Pick a start and an end track and how many tracks total: this finds a smooth way between them.</p>
       <div class="bridge-pickers">
-        <TrackSearch label="Start track" library={props.library} picked={start} onPick={(id) => setStart(props.library.tracks.find((t) => t.id === id) ?? null)} />
-        <TrackSearch label="End track" library={props.library} picked={end} onPick={(id) => setEnd(props.library.tracks.find((t) => t.id === id) ?? null)} />
+        <TrackSearch label="Start track" library={props.library} picked={start} onPick={(id) => pick('start', id)} />
+        <TrackSearch label="End track" library={props.library} picked={end} onPick={(id) => pick('end', id)} />
         <label class="filter-field">
           Length
           <input
@@ -151,7 +149,10 @@ function BridgeTool(props: {
             class="num-input"
             aria-label="Number of tracks in the bridge"
             value={length}
-            onInput={(e) => setLength(Math.max(2, Math.min(MAX_BRIDGE_LENGTH, Number(e.currentTarget.value) || 2)))}
+            onInput={(e) => {
+              setLength(Math.max(2, Math.min(MAX_BRIDGE_LENGTH, Number(e.currentTarget.value) || 2)));
+              setResult(null);
+            }}
           />
           <span class="muted">Maximum {MAX_BRIDGE_LENGTH} tracks.</span>
         </label>
@@ -160,15 +161,22 @@ function BridgeTool(props: {
         </button>
       </div>
       {sameTrack && <p class="muted">Start and end are the same track. Pick two different tracks to bridge between.</p>}
-      {!sameTrack && routes !== null && routes.length === 0 && (
+      {!sameTrack && keyless.length > 0 && (
         <p class="muted">
-          No route of {length} {plural(length, 'track')} found between these two. The search is thorough but not
-          exhaustive on a big library, so a route may still exist: try a different length.
+          {keyless.map((t) => trackLabel(t)).join(' and ')} {plural(keyless.length, 'has', 'have')} no key, so no length
+          will work: a bridge is built on keys. Pick the track on the Next track tab and enter its key there, or bridge between two other tracks.
         </p>
       )}
-      {!sameTrack && routes !== null && routes.length > 0 && (
+      {!sameTrack && keyless.length === 0 && result !== null && result.routes.length === 0 && (
+        <p class="muted">
+          No route found with this length. The search is thorough but never exhaustive, so a route of{' '}
+          {result.length} {plural(result.length, 'track')} may still exist. What helps: another length, a wider pitch
+          range, or a start and end that sit closer together on the wheel and in tempo.
+        </p>
+      )}
+      {!sameTrack && result !== null && result.routes.length > 0 && (
         <ul class="route-list">
-          {routes.map((route, i) => (
+          {result.routes.map((route, i) => (
             <li key={i} class="route-option">
               <p>
                 Option {i + 1}: {route.steps.map((s) => trackLabel(s.track)).join(' → ')}
@@ -390,17 +398,6 @@ export function SetBuilderView(props: {
         <button type="button" disabled={tracks.length === 0} onClick={() => window.print()}>
           Print set list
         </button>
-      </div>
-
-      <div class="print-only">
-        <h2>{setName}</h2>
-        <ol>
-          {tracks.map((t) => (
-            <li key={t.id}>
-              {trackLabel(t)} - {trackMeta(t, notation)}
-            </li>
-          ))}
-        </ol>
       </div>
     </section>
   );

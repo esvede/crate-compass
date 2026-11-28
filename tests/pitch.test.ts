@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { formatKey, parseKey } from '../src/core/keys';
-import { compareBpm, formatPitch, keyAtPitch, pitchForSemitones, PITCH_RANGES, pitchRangeLabel, semitonesAtPitch } from '../src/core/pitch';
+import { compareBpm, formatPitch, keyAtPitch, pitchForSemitones, PITCH_RANGES, pitchRangeLabel, semitonesAtPitch, tempoFitsRange } from '../src/core/pitch';
 import type { KeyCode } from '../src/core/types';
 
 const aMinor = parseKey('Am') as KeyCode;
@@ -87,5 +87,23 @@ describe('formatting', () => {
   it('offers the plus or minus 8% fader the plan names, in order', () => {
     expect([...PITCH_RANGES]).toEqual([6, 8, 10, 16, 100]);
     expect(pitchRangeLabel(8)).toBe('\u00b18%');
+  });
+});
+
+describe('tempoFitsRange', () => {
+  it('asks only whether the pitch the DJ needs fits on the fader', () => {
+    expect(tempoFitsRange(128, 119.5, 6)).toBe(false); // +7.1% needed
+    expect(tempoFitsRange(128, 119.5, 8)).toBe(true);
+    expect(tempoFitsRange(128, 128, 6)).toBe(true);
+  });
+
+  it('counts half and double time as the DJ would', () => {
+    expect(tempoFitsRange(128, 250, 6)).toBe(true); // double time, -2.3%
+    expect(tempoFitsRange(128, 64, 6)).toBe(true); // half time, 0%
+  });
+
+  it('is silent when a tempo is unknown', () => {
+    expect(tempoFitsRange(undefined, 128, 6)).toBe(true);
+    expect(tempoFitsRange(128, undefined, 6)).toBe(true);
   });
 });
