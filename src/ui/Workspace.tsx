@@ -2,11 +2,13 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import type { JSX } from 'preact';
 import { formatKey, KEY_NOTATION_LABELS } from '../core/keys';
 import type { KeyNotation } from '../core/keys';
-import type { Library } from '../core/types';
+import type { DjSet, Library } from '../core/types';
+import { loadSets, saveSets } from '../storage/db';
 import { plural } from './format';
 import { KeyWheelView } from './KeyWheelView';
 import { LibraryView } from './LibraryView';
 import { NextTrackPanel } from './NextTrackPanel';
+import { SetBuilderView } from './SetBuilderView';
 
 const FORMAT_NAMES: Record<Library['report']['format'], string> = {
   'rekordbox-xml': 'rekordbox XML',
@@ -18,23 +20,41 @@ const FORMAT_NAMES: Record<Library['report']['format'], string> = {
   demo: 'Demo library',
 };
 
-type Tab = 'report' | 'library' | 'next' | 'wheel';
+type Tab = 'report' | 'library' | 'next' | 'wheel' | 'set';
 
 const TABS: { id: Tab; label: string }[] = [
   { id: 'report', label: 'Report' },
   { id: 'library', label: 'Library' },
   { id: 'next', label: 'Next track' },
   { id: 'wheel', label: 'Key wheel' },
+  { id: 'set', label: 'Set builder' },
 ];
+
+function newSet(): DjSet {
+  return { id: globalThis.crypto.randomUUID(), name: 'My set', items: [] };
+}
 
 export function Workspace(props: { library: Library; onReset: () => void }): JSX.Element {
   const { library } = props;
   const [tab, setTab] = useState<Tab>('report');
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [notation, setNotation] = useState<KeyNotation>('number-letter');
+  const [set, setSet] = useState<DjSet>(newSet);
   const tabRefs = useRef(new Map<Tab, HTMLButtonElement>());
   const panelRef = useRef<HTMLDivElement>(null);
   const focusPanelOnNextTabChange = useRef(false);
+
+  useEffect(() => {
+    void loadSets().then((sets) => {
+      const first = sets[0];
+      if (first) setSet(first);
+    });
+  }, []);
+
+  const updateSet = (next: DjSet): void => {
+    setSet(next);
+    void saveSets([next]);
+  };
 
   // Opening the workspace (for example after "Try the demo library") would otherwise leave focus
   // on a button that just unmounted, which falls back to the document body.
@@ -121,6 +141,7 @@ export function Workspace(props: { library: Library; onReset: () => void }): JSX
           />
         )}
         {tab === 'wheel' && <KeyWheelView library={library} notation={notation} selectedId={selectedId} onSelect={setSelectedId} />}
+        {tab === 'set' && <SetBuilderView library={library} notation={notation} set={set} onChange={updateSet} />}
       </div>
     </div>
   );
