@@ -24,7 +24,7 @@ import { DEFAULT_DIG_SETTINGS, loadDigSettings, saveDigSettings } from './digSet
 import type { DigSettings } from './digSettings';
 import { KeyGlyph } from './Key';
 import { ManualEntry, recordNames, vinylSummary } from './TrackEdit';
-import { PHONE_QUERY, REDUCED_MOTION_QUERY, TOUCH_QUERY, useMediaQuery } from './useMediaQuery';
+import { LOW_SCREEN_QUERY, PHONE_QUERY, REDUCED_MOTION_QUERY, TOUCH_QUERY, useMediaQuery } from './useMediaQuery';
 import { VirtualList } from './VirtualList';
 
 /**
@@ -41,6 +41,10 @@ import { VirtualList } from './VirtualList';
  * Clockwise from the top that is same, up, boost, relative, down: the order of the jumps around the
  * wheel. Every pile but "same" fans downward into a cell that is deliberately left empty, so a fan
  * never covers the centre or another pile; "same" fans upward for the same reason.
+ *
+ * A low screen (a laptop at 1366x768) cannot spare the room above the table that the upward fan
+ * needs and still show all five piles. There "same" fans downward too, over the middle while the
+ * pointer is on it, and the table starts right under the counters.
  */
 
 interface Place {
@@ -75,6 +79,14 @@ const FAN_STEP_UP = 26;
 export const FAN_UP_REACH = (VISIBLE_FANNED_UP - 1) * FAN_STEP_UP;
 const FLIP_MS = 450;
 const SPRING = 'cubic-bezier(.2,.8,.2,1)';
+
+/** Which way a pile opens: down on a phone, and down for every pile on a low screen. */
+function pileDirection(kind: JumpKindId, phone: boolean, low: boolean): 1 | -1 {
+  return phone || low ? 1 : PLACES[kind].direction;
+}
+
+/** The room the table keeps under its bottom row, so a fan there never runs over the footer. */
+const FAN_DOWN_REACH = (VISIBLE_FANNED - 1) * FAN_STEP + 22;
 
 function visibleFanned(direction: number): number {
   return direction === -1 ? VISIBLE_FANNED_UP : VISIBLE_FANNED;
@@ -130,6 +142,7 @@ export function DigView(props: {
 }): JSX.Element {
   const { library, notation, session, onSession } = props;
   const phone = useMediaQuery(PHONE_QUERY);
+  const low = useMediaQuery(LOW_SCREEN_QUERY);
   const reduced = useMediaQuery(REDUCED_MOTION_QUERY);
   const touch = useMediaQuery(TOUCH_QUERY);
   const hints = touch ? HINTS.touch : HINTS.pointer;
@@ -305,8 +318,7 @@ export function DigView(props: {
     const landing = pile.shown[((direction > 0 ? 1 : size - 1) + before) % size];
     if (landing) uncover(landing.track.id);
     if (!movingCard || reduced) return;
-    const place = PLACES[pile.kind.id];
-    const dir = phone ? 1 : place.direction;
+    const dir = pileDirection(pile.kind.id, phone, low);
     const open = fanned === pile.kind.id;
     const node = stageRef.current?.querySelector<HTMLElement>(
       `[data-pile="${pile.kind.id}"] [data-card="${CSS.escape(movingCard.track.id)}"]`,
@@ -590,7 +602,7 @@ export function DigView(props: {
                     update({ ...settings, kinds: [...next] });
                   }}
                 >
-                  <span class="kind-mark num" aria-hidden="true">
+                  <span class="kind-mark num" aria-hidden="true" data-len={k.tag.length}>
                     {k.tag}
                   </span>
                   {k.name}
@@ -698,7 +710,7 @@ export function DigView(props: {
           </span>
         </div>
 
-        <div class="dig-stage" ref={stageRef} data-phone={phone ? 'yes' : 'no'} style={{ '--fan-up-reach': `${FAN_UP_REACH}px` }}>
+        <div class="dig-stage" ref={stageRef} data-phone={phone ? 'yes' : 'no'} style={{ '--fan-up-reach': `${FAN_UP_REACH}px`, '--fan-down-reach': `${FAN_DOWN_REACH}px` }}>
           <svg class="dig-lines" aria-hidden="true">
             <path ref={lineRef} class="dig-line" />
           </svg>
@@ -758,6 +770,7 @@ export function DigView(props: {
               onSwipe={stepKind}
               pitchRange={props.pitchRange}
               noKeyLock={settings.noKeyLock}
+              low={low}
             />
           ))}
 
@@ -908,10 +921,11 @@ function PileView(props: {
   onSwipe: (step: number) => void;
   pitchRange: PitchRange;
   noKeyLock: boolean;
+  low: boolean;
 }): JSX.Element {
   const { pile, offset } = props;
   const place = PLACES[pile.kind.id];
-  const direction = props.phone ? 1 : place.direction;
+  const direction = pileDirection(pile.kind.id, props.phone, props.low);
   const open = props.fanned;
   const size = pile.shown.length;
   const drag = useRef({ active: false, moved: false, x: 0, y: 0, taken: 0 });

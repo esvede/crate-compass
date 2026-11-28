@@ -17,6 +17,12 @@ export function useMediaQuery(query: string): boolean {
 /** The phone layout: one pile at a time, 44px touch targets. */
 export const PHONE_QUERY = '(max-width: 700px)';
 
+/**
+ * A screen too low for the table with room above it, such as a laptop at 1366x768: every pile
+ * fans downward and the board above the table packs tighter (the same query is in styles.css).
+ */
+export const LOW_SCREEN_QUERY = '(min-width: 701px) and (max-height: 899.98px)';
+
 /** No motion at all: every animation in the app checks this before it runs. */
 export const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)';
 

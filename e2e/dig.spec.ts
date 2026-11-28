@@ -348,11 +348,13 @@ for (const kind of ['down', 'same'] as const) {
 }
 
 test('the pile that opens upward stays on the table, and its sentence stays off the middle', async ({ page }) => {
-  await page.setViewportSize({ width: 1366, height: 768 });
+  // From 900px high the "same" pile opens upward; lower than that every pile opens downward.
+  await page.setViewportSize({ width: 1366, height: 900 });
   await page.goto('/');
   await page.getByRole('button', { name: 'Try the demo library' }).click();
   await page.locator('.dig-row').nth(4).click();
   const pile = page.locator('.dig-pile[data-pile="same"]');
+  await expect(pile).toHaveClass(/upward/);
   await pile.locator('.dig-pile-head').hover();
   await expect(pile).toHaveClass(/fanned/);
   await expect(pile.locator('.dig-pile-why')).toBeVisible();
@@ -363,6 +365,72 @@ test('the pile that opens upward stays on the table, and its sentence stays off 
   expect(counters && eyebrow && why).toBeTruthy();
   expect(Math.min(...tops)).toBeGreaterThanOrEqual((counters?.y ?? 0) + (counters?.height ?? 0));
   expect((why?.y ?? 0) + (why?.height ?? 0)).toBeLessThanOrEqual(eyebrow?.y ?? 0);
+});
+
+/** Where the head and the front card of every pile sit, against the viewport, with no scroll. */
+async function pilesInView(page: Page): Promise<{ kind: string; top: number; bottom: number }[]> {
+  return page.locator('.dig-pile').evaluateAll((piles) =>
+    piles.map((p) => {
+      const head = (p.querySelector('.dig-pile-head') as HTMLElement).getBoundingClientRect();
+      const front = (p.querySelector('.dig-card.front .dig-card-in') as HTMLElement).getBoundingClientRect();
+      return { kind: (p as HTMLElement).dataset.pile ?? '', top: Math.min(head.top, front.top), bottom: Math.max(head.bottom, front.bottom) };
+    }),
+  );
+}
+
+test('on a 1366x768 laptop all five piles are in view without a scroll, all three hints open', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Try the demo library' }).click();
+  await page.locator('.dig-row').nth(4).click();
+  await page.getByRole('button', { name: /Show the three hints/ }).click();
+  await expect(page.locator('.dig-hint')).toHaveCount(3);
+  await page.mouse.move(2, 2);
+
+  expect(await page.evaluate(() => window.scrollY)).toBe(0);
+  const piles = await pilesInView(page);
+  expect(piles.map((p) => p.kind).sort()).toEqual(['boost', 'down', 'relative', 'same', 'up']);
+  for (const p of piles) {
+    expect(p.top, `${p.kind} top`).toBeGreaterThanOrEqual(0);
+    expect(p.bottom, `${p.kind} bottom`).toBeLessThanOrEqual(768);
+  }
+  // There is no room above the table here, so "same" opens downward like the rest.
+  await expect(page.locator('.dig-pile[data-pile="same"]')).not.toHaveClass(/upward/);
+});
+
+test('a fan in the bottom row stays on the table, above the footer', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 900 });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Try the demo library' }).click();
+  await page.locator('.dig-row').nth(4).click();
+  for (const kind of ['relative', 'boost']) {
+    const pile = page.locator(`.dig-pile[data-pile="${kind}"]`);
+    await pile.locator('.dig-pile-head').hover();
+    await expect(pile).toHaveClass(/fanned/);
+    await page.waitForTimeout(500);
+    const lowest = await pile
+      .locator('.dig-card:not(.deep) .dig-card-in, .dig-deeper')
+      .evaluateAll((els) => Math.max(...els.map((e) => e.getBoundingClientRect().bottom + window.scrollY)));
+    const footer = await page.locator('footer').evaluate((f) => f.getBoundingClientRect().top + window.scrollY);
+    expect(lowest, kind).toBeLessThanOrEqual(footer);
+    await page.mouse.move(2, 2);
+  }
+});
+
+test('the mark in every kind pill stays inside its circle', async ({ page }) => {
+  await importFixture(page);
+  const spills = await page.locator('.pill.kind .kind-mark').evaluateAll((marks) =>
+    marks
+      .map((m) => {
+        const circle = m.getBoundingClientRect();
+        const range = document.createRange();
+        range.selectNodeContents(m);
+        const text = range.getBoundingClientRect();
+        return { tag: m.textContent, spill: Math.max(circle.left - text.left, text.right - circle.right) };
+      })
+      .filter((m) => m.spill > 0.5),
+  );
+  expect(spills).toEqual([]);
 });
 
 test('the trail survives a look at another tab, and "?" always brings back all three hints', async ({ page }) => {
