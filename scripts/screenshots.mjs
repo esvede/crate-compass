@@ -17,9 +17,16 @@ await page.locator('.dig-row').nth(2).click();
 await page.waitForTimeout(800);
 await shot('dig');
 
-// The same board with one pile fanned open under the pointer.
-await page.locator('.dig-pile[data-pile="up"]').hover();
-await page.waitForTimeout(800);
+// The same board with one pile fanned open, and the pointer on a card further down: that card
+// comes to the top of the fan.
+await page.locator('.dig-pile[data-pile="up"] .dig-pile-head').hover();
+await page.waitForTimeout(600);
+const fanned = await page.locator('.dig-pile[data-pile="up"] .dig-card:not(.deep)').evaluateAll((cards) =>
+  cards.map((c) => c.getBoundingClientRect()).sort((a, b) => a.top - b.top).map((r) => ({ x: r.left, y: r.top })),
+);
+const second = fanned[2] ?? fanned[0];
+await page.mouse.move(second.x + 60, second.y + 10);
+await page.waitForTimeout(600);
 await shot('dig-fan');
 await page.mouse.move(0, 0);
 

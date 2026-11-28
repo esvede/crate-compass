@@ -10,18 +10,21 @@ one out, and it becomes the new middle. Everything runs in your browser: nothing
 
 - **Dig.** One track in the middle, five piles around it: same key, +1 up, +2 boost, relative, -1 down, each on the spot
   of its jump around the wheel. Every pile says in one sentence what that jump does, and counts how many of its tracks
-  are in tempo. Scroll, drag or arrow through a pile to flip the front card to the back; hover it to fan it open and
-  read what is behind. Click a card and it flies to the middle, with a trail at the top to walk back.
-- **Your own settings**, remembered: which jumps you want to see, how far the tempo may be off, how deep a pile goes.
-  The three counters at the top (matches, in tempo, off tempo) double as a quick filter.
+  are in tempo. Scroll, drag or arrow through a pile to flip the front card to the back; hover it (or tap its header on
+  a phone) to fan it open and read what is behind. Click a card and it flies to the middle, with a trail at the top to
+  walk back. Every card says how much pitch it needs on your fader.
+- **Your own settings**, remembered: which jumps you want to see, how far the tempo may be off, how deep a pile goes,
+  and whether you play without key lock. The three counters at the top (matches, in tempo, off tempo) double as a
+  quick filter.
 - **Samples and one-shots** are recognised and hidden behind a count, so SNARE9 and CLAP stay out of the way.
 - **A library view** with search and filters, built to stay smooth at 10,000 tracks.
 - **A key wheel**: a tick per key, its length the number of tracks in it. Hover a key to light it and see its tracks.
 - **A set builder**: order tracks by mouse or keyboard, see the fit and the energy curve as you go, bridge from A to B
   with a graph search, run a health check, and export to rekordbox XML, M3U8, CSV or a printable set list.
-- **For vinyl**: side, position, RPM and record fields, quick keyboard entry for a key or a BPM the file never had, a
-  pitch-fader range setting, a "no key lock" mode that shows the key a record lands in at a given pitch, and a records
-  view grouped by the record a track sits on.
+- **For vinyl**: side, position, RPM and record fields, a small edit dialog under the track in the middle for a key, a
+  BPM or a place on a record the file never had, a pitch-fader range setting, a "no key lock" setting that shows the
+  key a record lands in at a given pitch and digs around that key, and a records view grouped by the record a track
+  sits on.
 - **Light and dark**, following your system until you pick one, and then remembering your pick.
 
 | Dig, one pile fanned open | Library | Key wheel |
@@ -48,7 +51,7 @@ on the start screen, or pick it with the button. Nothing leaves your machine.
 - **A playlist**: an M3U or M3U8 file works too, though those carry only file names, so expect to fill in keys.
 
 No key or no BPM on a track is not fatal: the import report lists what is missing, and you can type a key or a BPM in
-by hand on the Next track screen.
+by hand with "Edit key and BPM" under the track in the middle of the Dig screen.
 
 ## Development
 

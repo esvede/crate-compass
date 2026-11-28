@@ -9,28 +9,42 @@ All notable changes to Crate Compass.
   +2 boost, relative, -1 down). Each pile stands where that jump sits around the wheel, says in one sentence what the
   jump does, counts how many of its tracks are in tempo, and shows the edges of the cards under the front one.
 - Flipping a pile is the digging: the mouse wheel, a drag or the arrow keys lift the front card and send it to the
-  back in about 450ms. Hovering a pile fans it open so the cards behind are readable, the card under the pointer lifts
-  and glows in its colour, and clicking one flies it to the middle while the old middle steps back into the trail at
-  the top (one click, or Backspace, to walk back).
+  back in about 450ms. Hovering a pile with a mouse fans it open so the cards behind are readable, the card under the
+  pointer comes to the top and glows in its colour, and clicking one flies it to the middle while the old middle steps
+  back into the trail at the top (one click, or Backspace, to walk back). The trail stays when you look at another tab.
+- Every card shows the pitch the next track needs to run with the one in the middle, on the pitch range picked in the
+  header, or says the fader does not reach.
 - One tint per kind of jump, on the border, the label, the mark and the glow, with the label always present so colour
   is never the only carrier. Every one of them measured against both page backgrounds at WCAG AA or better
   (`scripts/contrast.mjs`, lowest 4.59:1).
 - No lines at rest; one soft line from the middle to the pile under the pointer.
 - A card met for the first time gets a short ring in its colour, and the board keeps a quiet "uncovered" count.
 - Settings that are remembered across reloads (localStorage): which jumps are on, the BPM tolerance, how deep a pile
-  goes, and a Reset. The three counters (matches, in tempo, off tempo) also work as a quick filter.
-- Samples and one-shots (no key, plus a sampler path, a name like SNARE9 or CLAP, a length under 30 seconds or no
-  tempo) are recognised and hidden behind a visible count with a pill to show them.
-- On a phone: the middle on top, one pile at a time, a pill row or a swipe to change kind, a tap on the header to fan
-  it open, and the sliders under a Settings button.
-- Three hints for the first ten seconds, each dismissed by doing the thing it describes, and a "?" to bring them back.
-- `prefers-reduced-motion`: every animation on the screen is off and everything still works.
+  goes, playing without key lock, and a Reset. The three counters (matches, in tempo, off tempo) also work as a quick
+  filter.
+- No key lock moved onto the Dig screen: set a pitch, the middle says which key the record lands in (or which two it
+  sits between), and the piles are dug around that key and tempo.
+- Edit the key, the BPM or the place on a record of the track in the middle, in a small dialog under it; a track you
+  corrected is marked "entered by you".
+- The Next track tab is gone. What only it offered lives on the Dig screen now: no key lock, the pitch tip and the
+  edit dialog, and picking the next track is a click on a card. Its "safe only" and "energy up or down" filters did
+  not come along; the kinds of jump on the Dig screen take their place.
+- Samples and one-shots (no key, plus a sampler folder, a name like SNARE9 or CLAP, or a length under 30 seconds) are
+  recognised and hidden behind a visible count with a pill to show them. A record with no key and no BPM, as in every
+  Discogs collection and most M3U playlists, is not a sample.
+- On a phone: the middle on top and scrolled into view when you tap a track, one pile at a time, a pill row or a swipe
+  to change kind, a tap on the header to fan a pile open and another to close it, and the sliders under a Settings
+  button. A tap never fans a pile on its own, so it always lands on the card you tapped.
+- Three hints for the first ten seconds, each dismissed by doing the thing it describes, worded for a mouse or for a
+  finger, and a "?" that brings all three back.
+- `prefers-reduced-motion`: every transition and animation on the page is off, and everything still works.
 
-### Fixes in the same round
+### Fixes in the same release
 
 - A light and dark toggle on the tab bar (`html[data-theme]`), following the system until you pick, then remembered.
-- 44px touch targets on a phone for every control, including selects, inputs, list rows and the text buttons such as
-  "Clear my data"; at that size a pill's radius is half its height, so the round end stays a true semicircle.
+- 44px touch targets on a phone, in both directions, for every control on every tab: tabs, selects, inputs, pills,
+  list rows, the text buttons such as "Hide" and "Clear my data", and the expandable lists in the report. At that size
+  a pill's radius is half its height, so the round end stays a true semicircle.
 - The key column in the Report and Records tables took `display: inline-flex` from the shared `.key` class and broke
   the table rows; that class is now scoped to the key label itself.
 - `text-wrap: pretty` on paragraphs, list items and subheadings, and no width that could break a short line.
@@ -39,13 +53,15 @@ All notable changes to Crate Compass.
 - The key wheel is interactive in the same language as the Dig board: hovering a key lights it and fills the list
   beside it, clicking keeps that list. The arcs between keys are gone: they ran straight over the labels.
 - The repository holds only the product: the old `legacy/` prototype is removed, and `docs/screenshots` holds just the
-  six images the README uses, regenerated this round.
+  six images the README uses, regenerated for this release.
 
-## Phase 4b - the Signaal look
+## Before 0.9.0
 
-- The whole app restyled to the "Signaal" direction: black, white and one signal green for "this
-  fits"; no cards or per-key tints, hierarchy carried by line, size and weight; the current track at
-  the one focal size, everything else small.
+### The look
+
+- The whole app restyled: black, white and one signal green for "this fits"; no cards or per-key
+  tints, hierarchy carried by line, size and weight; the current track at the one focal size,
+  everything else small.
 - Archivo (text) and Geist Mono (BPM, key, energy, rank, every other number, with tabular figures)
   as self-hosted woff2 files under `public/fonts`, both SIL Open Font License, fetched from Google
   Fonts' and Vercel's own serving infrastructure.
@@ -75,7 +91,7 @@ All notable changes to Crate Compass.
   visible at the 3:1 non-text floor.
 - `docs/screenshots` and the README images replaced with the new look.
 
-## Fix round 3.3
+### Tempo rule, bridge search and printing
 
 - One tempo rule for one step, shared by the matcher and the bridge search: a step is only offered when the pitch the
   DJ has to set to run the two tracks together fits inside their fader. The pitch tip used to be offered at "key jump
@@ -96,7 +112,7 @@ All notable changes to Crate Compass.
 - rekordbox XML writes a line break or a tab inside a title, artist or playlist name as a character reference, so it
   is not silently turned into a space.
 
-## Fix round 3.2
+### Printing, bridge search and vinyl entry
 
 - Printing works again, in light and in dark mode. The print rules hid every ancestor of the set list as well, which
   collapsed it to height 0 and printed an empty page; only the siblings are hidden now. Proved by a test that prints
@@ -116,7 +132,7 @@ All notable changes to Crate Compass.
 - Smaller: "no key lock" names both keys when the pitch lands more than a quarter tone between them; manual BPM entry
   refuses hex and exponent notation; the import report counts what you entered yourself.
 
-## Fix round 3.1
+### Stable track ids, a faster bridge and safer exports
 
 - Every track gets a stable id, so a saved set no longer points at a different track after another import; the set
   view names the tracks it cannot find, and discarding work asks first.
@@ -128,7 +144,7 @@ All notable changes to Crate Compass.
   formula-like cells in CSV, a Windows path that round trips in rekordbox XML, and hidden content that no longer
   leaves a blank trailing page.
 
-## Phase 4a - vinyl and release preparation
+### Vinyl and release preparation
 
 - Vinyl fields on a track: format (LP, 12", 7") and the record (release) it belongs to, so several tracks can share
   one record; the Discogs collection CSV import now fills the release id, format and year.
@@ -140,11 +156,11 @@ All notable changes to Crate Compass.
   suggestions to that shifted key.
 - A records view: vinyl tracks grouped by record, with side, position and RPM.
 - The set builder adds a gentle note between two vinyl transitions ("flip to side B", "change record"), never an
-  error: a missing key on vinyl was already calm ("key unknown") since phase 3.
+  error: a missing key on vinyl was already calm ("key unknown") in the set builder.
 - README rewritten with what is actually built and current screenshots; this changelog; a disabled GitHub Pages
-  workflow, ready for the owner to turn on.
+  workflow, ready to be turned on.
 
-## Phase 3 - sets
+### Sets
 
 - Set builder: add tracks, reorder by mouse or keyboard, see the fit and reason for each transition and an energy
   curve over the set.
@@ -154,7 +170,7 @@ All notable changes to Crate Compass.
   same artist twice in a row, and duplicate tracks.
 - Export to rekordbox XML, M3U8, CSV, and a printable set list.
 
-## Phase 2 - library, next track and the key wheel
+### Library, next track and the key wheel
 
 - A virtualised library view with instant search and filters (BPM, key, energy, genre, rating, playlist, flags),
   built to stay smooth at 10,000 tracks.
@@ -163,7 +179,7 @@ All notable changes to Crate Compass.
 - The key wheel, redesigned without the cable mess: one arc per key-to-key relation at library level, the best few
   connections for a selected track, and a zoom into a key segment for the individual tracks.
 
-## Phase 1 - the foundation
+### The foundation
 
 - Project setup: Vite, Preact, TypeScript strict, Vitest, Playwright, ESLint and CI.
 - Smart import by content, not file name: rekordbox XML, Traktor NML, VirtualDJ database XML, CSV (with guessed
