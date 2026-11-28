@@ -235,6 +235,21 @@ describe('CSV', () => {
     expect(mapping.artist).toBe(1);
   });
 
+  it('prefers an exact "Key" header over a later "Key Lock" column', () => {
+    const table = parseCsv('Title,Artist,Key,Key Lock\nGlass Harbour,Velmora Kast,8A,Off\n');
+    expect(guessCsvMapping(table).key).toBe(2);
+  });
+
+  it('prefers an exact "Title" header over a later "Track ID" column', () => {
+    const table = parseCsv('Track ID,Title,Artist\n1,Glass Harbour,Velmora Kast\n');
+    expect(guessCsvMapping(table).title).toBe(1);
+  });
+
+  it('does not read "Date Added" as a year', () => {
+    const table = parseCsv('Title,Artist,Date Added\nGlass Harbour,Velmora Kast,2026-01-02\n');
+    expect(guessCsvMapping(table).year).toBeNull();
+  });
+
   it('flags a bare "M" key as ambiguous only when the whole column is upper case', () => {
     const upper = parseCsv('Title,Key\nOne,AM\nTwo,EBM\n');
     const upperParsed = importCsv(upper, guessCsvMapping(upper));

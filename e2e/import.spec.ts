@@ -52,3 +52,17 @@ test('works with the keyboard', async ({ page }) => {
   await page.keyboard.press('Enter');
   await expect(page.getByRole('heading', { name: 'Demo library' })).toBeVisible();
 });
+
+test('the imported library survives a reload, and "Clear my data" removes it', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Try the demo library' }).click();
+  await expect(page.getByRole('heading', { name: 'Demo library' })).toBeVisible();
+
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'Demo library' })).toBeVisible();
+
+  await page.getByRole('button', { name: 'Clear my data' }).click();
+  await expect(page.getByRole('button', { name: 'Try the demo library' })).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole('button', { name: 'Try the demo library' })).toBeVisible();
+});

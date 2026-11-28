@@ -131,6 +131,18 @@ describe('findMatches', () => {
     const ids = findMatches(from, library, { includeBpmMismatch: true }).map((m) => m.track.id);
     expect(ids).toContain('too-fast');
   });
+
+  it('leaves out other copies of the same track, by name or by file path', () => {
+    const namedDupe = track('same-name', '8A', 128, 5);
+    namedDupe.artist = 'Test';
+    namedDupe.title = 'from';
+    const pathDupe = track('same-path', '8A', 128, 5);
+    pathDupe.source = { format: 'csv', path: '/music/from.mp3' };
+    const fromWithPath = { ...from, source: { format: 'csv' as const, path: '/music/from.mp3' } };
+    const ids = findMatches(fromWithPath, [...library, namedDupe, pathDupe]).map((m) => m.track.id);
+    expect(ids).not.toContain('same-name');
+    expect(ids).not.toContain('same-path');
+  });
 });
 
 describe('pitchTip', () => {

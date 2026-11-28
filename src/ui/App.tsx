@@ -4,6 +4,7 @@ import { CSV_FIELDS, ImportError } from '../import';
 import type { CsvField, CsvMapping, CsvTable } from '../import';
 import type { WorkerRequest, WorkerResponse } from '../import/worker';
 import type { Library } from '../core/types';
+import { clearAll, loadLibrary, saveLibrary } from '../storage/db';
 import { plural } from './format';
 import { Workspace } from './Workspace';
 
@@ -60,6 +61,13 @@ export function App(): JSX.Element {
   const [error, setError] = useState<string | null>(null);
   const runWorker = useImportWorker();
 
+  useEffect(() => {
+    // Only take over the screen if the DJ has not already started something while this loaded.
+    void loadLibrary().then((library) => {
+      if (library) setView((v) => (v.step === 'start' ? { step: 'done', library } : v));
+    });
+  }, []);
+
   const setStage = (stage: string): void => setView((v) => (v.step === 'importing' ? { step: 'importing', stage } : v));
 
   const handleResponse = (response: WorkerResponse): void => {
@@ -72,7 +80,10 @@ export function App(): JSX.Element {
       setView({ step: 'csv', name: response.name, table: response.table, mapping: response.mapping });
       return;
     }
-    if (response.type === 'library') setView({ step: 'done', library: response.library });
+    if (response.type === 'library') {
+      setView({ step: 'done', library: response.library });
+      void saveLibrary(response.library);
+    }
   };
 
   const openFile = async (file: File): Promise<void> => {
@@ -109,6 +120,12 @@ export function App(): JSX.Element {
     setView({ step: 'start' });
   };
 
+  const clearMyData = async (): Promise<void> => {
+    await clearAll();
+    setError(null);
+    setView({ step: 'start' });
+  };
+
   return (
     <main>
       <h1>Crate Compass</h1>
@@ -129,7 +146,12 @@ export function App(): JSX.Element {
           {error}
         </p>
       )}
-      <footer class="muted">Your library stays in this browser. Nothing is uploaded.</footer>
+      <footer class="muted">
+        Your library stays in this browser. Nothing is uploaded.{' '}
+        <button type="button" class="link" onClick={() => void clearMyData()}>
+          Clear my data
+        </button>
+      </footer>
     </main>
   );
 }

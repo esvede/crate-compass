@@ -4,6 +4,7 @@ import { formatKey } from '../core/keys';
 import type { KeyNotation } from '../core/keys';
 import { ALL_KEYS, keyId } from '../core/wheel';
 import type { Library, Track, TrackFlag } from '../core/types';
+import { plural } from './format';
 import { EMPTY_FILTERS, filterTracks, isDefaultFilters } from './libraryFilters';
 import type { LibraryFilters } from './libraryFilters';
 import { VirtualList } from './VirtualList';
@@ -48,6 +49,7 @@ export function LibraryView(props: {
   );
 
   const filtered = useMemo(() => filterTracks(library.tracks, filters), [library, filters]);
+  const bpmMinAboveMax = filters.bpmMin !== undefined && filters.bpmMax !== undefined && filters.bpmMin > filters.bpmMax;
 
   const toggleFlag = (flag: TrackFlag): void => {
     patch({ flags: filters.flags.includes(flag) ? filters.flags.filter((f) => f !== flag) : [...filters.flags, flag] });
@@ -169,42 +171,49 @@ export function LibraryView(props: {
         ))}
       </div>
       <p class="muted">
-        {filtered.length.toLocaleString('en')} of {library.tracks.length.toLocaleString('en')} tracks
+        {filtered.length.toLocaleString('en')} of {library.tracks.length.toLocaleString('en')}{' '}
+        {plural(library.tracks.length, 'track')}
       </p>
-      <div class="grid-table">
-        <div class="grid-row track-grid grid-head">
-          <div class="col-title">Title</div>
-          <div class="col-artist">Artist</div>
-          <div class="num col-bpm">BPM</div>
-          <div class="col-key">Key</div>
-          <div class="num col-energy">Energy</div>
-          <div class="col-genre">Genre</div>
-          <div class="num col-rating">Rating</div>
-          <div class="col-flags">Flags</div>
+      {bpmMinAboveMax ? (
+        <p class="muted">Minimum BPM is above maximum BPM, so nothing can match. Swap or clear the BPM filter.</p>
+      ) : filtered.length === 0 ? (
+        <p class="muted">No tracks match these filters.</p>
+      ) : (
+        <div class="grid-table">
+          <div class="grid-row track-grid grid-head">
+            <div class="col-title">Title</div>
+            <div class="col-artist">Artist</div>
+            <div class="num col-bpm">BPM</div>
+            <div class="col-key">Key</div>
+            <div class="num col-energy">Energy</div>
+            <div class="col-genre">Genre</div>
+            <div class="num col-rating">Rating</div>
+            <div class="col-flags">Flags</div>
+          </div>
+          <VirtualList
+            className="library-body"
+            items={filtered}
+            rowHeight={ROW_HEIGHT}
+            getKey={(t) => t.id}
+            renderRow={(t: Track) => (
+              <button
+                type="button"
+                class={t.id === props.selectedId ? 'grid-row track-grid selectable selected' : 'grid-row track-grid selectable'}
+                onClick={() => props.onSelect(t.id)}
+              >
+                <div class="ellipsis col-title">{t.title}</div>
+                <div class="ellipsis muted col-artist">{t.artist}</div>
+                <div class="num col-bpm">{t.bpm ?? ''}</div>
+                <div class="key col-key">{t.key ? formatKey(t.key, notation) : ''}</div>
+                <div class="num col-energy">{t.energy ?? ''}</div>
+                <div class="ellipsis muted col-genre">{t.genre ?? ''}</div>
+                <div class="num col-rating">{t.rating ?? ''}</div>
+                <div class="ellipsis muted col-flags">{t.flags.map((f) => FLAG_LABELS[f]).join(', ')}</div>
+              </button>
+            )}
+          />
         </div>
-        <VirtualList
-          className="library-body"
-          items={filtered}
-          rowHeight={ROW_HEIGHT}
-          getKey={(t) => t.id}
-          renderRow={(t: Track) => (
-            <button
-              type="button"
-              class={t.id === props.selectedId ? 'grid-row track-grid selectable selected' : 'grid-row track-grid selectable'}
-              onClick={() => props.onSelect(t.id)}
-            >
-              <div class="ellipsis col-title">{t.title}</div>
-              <div class="ellipsis muted col-artist">{t.artist}</div>
-              <div class="num col-bpm">{t.bpm ?? ''}</div>
-              <div class="key col-key">{t.key ? formatKey(t.key, notation) : ''}</div>
-              <div class="num col-energy">{t.energy ?? ''}</div>
-              <div class="ellipsis muted col-genre">{t.genre ?? ''}</div>
-              <div class="num col-rating">{t.rating ?? ''}</div>
-              <div class="ellipsis muted col-flags">{t.flags.map((f) => FLAG_LABELS[f]).join(', ')}</div>
-            </button>
-          )}
-        />
-      </div>
+      )}
     </section>
   );
 }

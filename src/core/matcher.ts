@@ -1,8 +1,16 @@
 import { formatKey, sameKey, transpose, wheelNumber } from './keys';
 import type { KeyNotation } from './keys';
+import { normText } from './normalize';
 import { compareBpm, DEFAULT_PITCH_RANGE, formatPitch, pitchForSemitones } from './pitch';
 import type { BpmMatch } from './pitch';
 import type { KeyCode, Track } from './types';
+
+/** Same track under a different id: same file path, or same normalised artist and title. */
+export function isSameTrack(a: Track, b: Track): boolean {
+  if (a.id === b.id) return true;
+  if (a.source.path && b.source.path) return a.source.path === b.source.path;
+  return normText(a.artist) === normText(b.artist) && normText(a.title) === normText(b.title);
+}
 
 export type KeyRelationType =
   | 'same'
@@ -213,11 +221,14 @@ export function matchTracks(from: Track, to: Track, options: MatchOptions = {}):
   };
 }
 
-/** Ranked suggestions for what to play after `from`. */
+/**
+ * Ranked suggestions for what to play after `from`. Other copies of the same track (same path, or
+ * same normalised artist and title) are never suggested: they would just repeat the track just played.
+ */
 export function findMatches(from: Track, tracks: readonly Track[], options: MatchOptions = {}): Match[] {
   const out: Match[] = [];
   for (const track of tracks) {
-    if (track.id === from.id) continue;
+    if (isSameTrack(from, track)) continue;
     const match = matchTracks(from, track, options);
     if (!match) continue;
     if (match.key && match.bpm && !match.bpm.compatible && !options.includeBpmMismatch) continue;

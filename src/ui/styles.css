@@ -443,6 +443,12 @@ button.grid-row.selected {
   box-shadow: inset 2px 0 0 var(--accent);
 }
 
+/* .grid-table clips its corners to the border radius, which would also clip an outside focus
+   ring on the first or last row: draw the ring inside the row instead. */
+button.grid-row:focus-visible {
+  outline-offset: -2px;
+}
+
 .ellipsis {
   overflow: hidden;
   text-overflow: ellipsis;

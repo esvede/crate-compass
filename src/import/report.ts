@@ -1,13 +1,8 @@
+import { normText } from '../core/normalize';
 import type { ImportReport, Library, Track, TrackFlag } from '../core/types';
 import type { ParsedImport } from './common';
 
-const norm = (text: string): string =>
-  text
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, ' ')
-    .trim();
+const norm = normText;
 
 function median(values: number[]): number {
   const sorted = [...values].sort((a, b) => a - b);

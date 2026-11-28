@@ -10,7 +10,7 @@ next track panel, key wheel) are done. See [PLAN.md](PLAN.md) for what is coming
 - A virtualised library view with search and filters, fast at any library size.
 - Next-track suggestions with the reason for each one.
 - A key wheel that stays clean on large libraries.
-- Set builder, route from A to B, and a set health check.
+- Set builder, route from A to B, and a set health check (planned).
 
 ## Development
 

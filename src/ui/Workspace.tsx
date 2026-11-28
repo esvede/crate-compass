@@ -1,4 +1,4 @@
-import { useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import type { JSX } from 'preact';
 import { formatKey, KEY_NOTATION_LABELS } from '../core/keys';
 import type { KeyNotation } from '../core/keys';
@@ -32,6 +32,47 @@ export function Workspace(props: { library: Library; onReset: () => void }): JSX
   const [tab, setTab] = useState<Tab>('report');
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [notation, setNotation] = useState<KeyNotation>('number-letter');
+  const tabRefs = useRef(new Map<Tab, HTMLButtonElement>());
+  const panelRef = useRef<HTMLDivElement>(null);
+  const focusPanelOnNextTabChange = useRef(false);
+
+  // Opening the workspace (for example after "Try the demo library") would otherwise leave focus
+  // on a button that just unmounted, which falls back to the document body.
+  useEffect(() => {
+    panelRef.current?.focus();
+  }, []);
+
+  // A tab switch triggered by picking a track (library row, wheel zoom list) should carry focus
+  // into the panel that opens; a tab switch from the tablist itself should not steal focus away
+  // from the tab the DJ is arrowing through.
+  useEffect(() => {
+    if (!focusPanelOnNextTabChange.current) return;
+    focusPanelOnNextTabChange.current = false;
+    panelRef.current?.focus();
+  }, [tab]);
+
+  const selectAndShowNext = (id: string): void => {
+    setSelectedId(id);
+    setTab('next');
+    focusPanelOnNextTabChange.current = true;
+  };
+
+  const activateTab = (id: Tab): void => {
+    setTab(id);
+    tabRefs.current.get(id)?.focus();
+  };
+
+  const handleTabKeyDown = (e: KeyboardEvent, id: Tab): void => {
+    const index = TABS.findIndex((t) => t.id === id);
+    let nextIndex: number | null = null;
+    if (e.key === 'ArrowRight') nextIndex = (index + 1) % TABS.length;
+    else if (e.key === 'ArrowLeft') nextIndex = (index - 1 + TABS.length) % TABS.length;
+    else if (e.key === 'Home') nextIndex = 0;
+    else if (e.key === 'End') nextIndex = TABS.length - 1;
+    if (nextIndex === null) return;
+    e.preventDefault();
+    activateTab(TABS[nextIndex]?.id as Tab);
+  };
 
   return (
     <div class="workspace">
@@ -39,11 +80,19 @@ export function Workspace(props: { library: Library; onReset: () => void }): JSX
         {TABS.map((t) => (
           <button
             key={t.id}
+            ref={(el) => {
+              if (el) tabRefs.current.set(t.id, el);
+              else tabRefs.current.delete(t.id);
+            }}
             type="button"
+            id={`tab-${t.id}`}
             role="tab"
             aria-selected={tab === t.id}
+            aria-controls={`panel-${t.id}`}
+            tabindex={tab === t.id ? 0 : -1}
             class={tab === t.id ? 'tab active' : 'tab'}
-            onClick={() => setTab(t.id)}
+            onClick={() => activateTab(t.id)}
+            onKeyDown={(e) => handleTabKeyDown(e, t.id)}
           >
             {t.label}
           </button>
@@ -59,28 +108,20 @@ export function Workspace(props: { library: Library; onReset: () => void }): JSX
           ))}
         </select>
       </nav>
-      {tab === 'report' && <Report library={library} notation={notation} formatName={FORMAT_NAMES[library.report.format]} onReset={props.onReset} />}
-      {tab === 'library' && (
-        <LibraryView
-          library={library}
-          notation={notation}
-          selectedId={selectedId}
-          onSelect={(id) => {
-            setSelectedId(id);
-            setTab('next');
-          }}
-        />
-      )}
-      {tab === 'next' && (
-        <NextTrackPanel
-          library={library}
-          notation={notation}
-          selectedId={selectedId}
-          onSelect={setSelectedId}
-          onClear={() => setSelectedId(null)}
-        />
-      )}
-      {tab === 'wheel' && <KeyWheelView library={library} notation={notation} selectedId={selectedId} onSelect={setSelectedId} />}
+      <div ref={panelRef} id={`panel-${tab}`} role="tabpanel" aria-labelledby={`tab-${tab}`} tabindex={-1}>
+        {tab === 'report' && <Report library={library} notation={notation} formatName={FORMAT_NAMES[library.report.format]} onReset={props.onReset} />}
+        {tab === 'library' && <LibraryView library={library} notation={notation} selectedId={selectedId} onSelect={selectAndShowNext} />}
+        {tab === 'next' && (
+          <NextTrackPanel
+            library={library}
+            notation={notation}
+            selectedId={selectedId}
+            onSelect={setSelectedId}
+            onClear={() => setSelectedId(null)}
+          />
+        )}
+        {tab === 'wheel' && <KeyWheelView library={library} notation={notation} selectedId={selectedId} onSelect={setSelectedId} />}
+      </div>
     </div>
   );
 }

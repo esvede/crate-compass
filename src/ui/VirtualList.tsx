@@ -1,3 +1,4 @@
+import { cloneElement } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { JSX } from 'preact';
 
@@ -18,6 +19,8 @@ export function VirtualList<T>(props: {
   const viewportRef = useRef<HTMLDivElement>(null);
   const [scrollTop, setScrollTop] = useState(0);
   const [viewportHeight, setViewportHeight] = useState(0);
+  const rowElements = useRef(new Map<number, HTMLElement>());
+  const pendingFocus = useRef<number | null>(null);
 
   useEffect(() => {
     const el = viewportRef.current;
@@ -35,6 +38,39 @@ export function VirtualList<T>(props: {
   const start = Math.max(0, Math.floor(scrollTop / rowHeight) - overscan);
   const end = Math.min(total, start + rowsVisible);
 
+  // A row that arrow-navigation moves to may not be rendered yet (it is out of view): scroll it
+  // into range first, then focus it once this effect runs again with it among the rendered rows.
+  useEffect(() => {
+    const target = pendingFocus.current;
+    if (target === null || target < start || target >= end) return;
+    const el = rowElements.current.get(target);
+    if (el) {
+      el.focus();
+      pendingFocus.current = null;
+    }
+  }, [start, end]);
+
+  function focusIndex(target: number): void {
+    const clamped = Math.max(0, Math.min(total - 1, target));
+    // Already rendered (true for almost every single arrow press): focus it right away, no need
+    // to wait for a scroll and a re-render.
+    const rendered = rowElements.current.get(clamped);
+    if (rendered) {
+      rendered.focus();
+      pendingFocus.current = null;
+      return;
+    }
+    pendingFocus.current = clamped;
+    const el = viewportRef.current;
+    if (!el) return;
+    const top = clamped * rowHeight;
+    let nextScrollTop = el.scrollTop;
+    if (top < el.scrollTop) nextScrollTop = top;
+    else if (top + rowHeight > el.scrollTop + viewportHeight) nextScrollTop = top + rowHeight - viewportHeight;
+    el.scrollTop = nextScrollTop;
+    setScrollTop(nextScrollTop);
+  }
+
   return (
     <div
       ref={viewportRef}
@@ -44,9 +80,27 @@ export function VirtualList<T>(props: {
       <div class="virtual-spacer" style={{ height: `${total * rowHeight}px` }}>
         {items.slice(start, end).map((item, i) => {
           const index = start + i;
+          const row = renderRow(item, index);
+          const rowKeyDown = (row.props as { onKeyDown?: (e: KeyboardEvent) => void }).onKeyDown;
+          const wrapped = cloneElement(row, {
+            ref: (el: HTMLElement | null) => {
+              if (el) rowElements.current.set(index, el);
+              else rowElements.current.delete(index);
+            },
+            onKeyDown: (e: KeyboardEvent) => {
+              if (e.key === 'ArrowDown') {
+                e.preventDefault();
+                focusIndex(index + 1);
+              } else if (e.key === 'ArrowUp') {
+                e.preventDefault();
+                focusIndex(index - 1);
+              }
+              rowKeyDown?.(e);
+            },
+          });
           return (
             <div class="virtual-row" style={{ top: `${index * rowHeight}px`, height: `${rowHeight}px` }} key={getKey(item, index)}>
-              {renderRow(item, index)}
+              {wrapped}
             </div>
           );
         })}

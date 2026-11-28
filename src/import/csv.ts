@@ -135,18 +135,35 @@ function hasWord(text: string, word: string): boolean {
   return new RegExp(`(?:^| )${word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?: |$)`).test(text);
 }
 
-function headerField(header: string): CsvField | null {
+/**
+ * Words that only count as a synonym when they are the whole header, never inside a longer one:
+ * standing alone they say enough, but as part of another name they usually mean something else
+ * ("Date Added" and "Date Modified" are not a release year just because they contain "date").
+ */
+const EXACT_ONLY_WORDS: Partial<Record<CsvField, string[]>> = {
+  year: ['date'],
+};
+
+function exactHeaderField(header: string): CsvField | null {
   const h = norm(header);
   if (h === '') return null;
   for (const field of CSV_FIELDS) {
     if (SYNONYMS[field].includes(h)) return field;
   }
-  // No exact match: a header like "Tempo (BPM)" or "Artiest(en)" contains a synonym as a word
-  // alongside other text. Prefer the longest matching synonym to avoid short, generic words.
+  return null;
+}
+
+/** A header like "Tempo (BPM)" or "Artiest(en)" contains a synonym as a word alongside other text.
+ * Prefer the longest matching synonym to avoid short, generic words. */
+function wordHeaderField(header: string): CsvField | null {
+  const h = norm(header);
+  if (h === '') return null;
   let best: CsvField | null = null;
   let bestLength = 0;
   for (const field of CSV_FIELDS) {
+    const exactOnly = new Set(EXACT_ONLY_WORDS[field]);
     for (const synonym of SYNONYMS[field]) {
+      if (exactOnly.has(synonym)) continue;
       if (synonym.length > bestLength && hasWord(h, synonym)) {
         best = field;
         bestLength = synonym.length;
@@ -154,6 +171,10 @@ function headerField(header: string): CsvField | null {
     }
   }
   return best;
+}
+
+function headerField(header: string): CsvField | null {
+  return exactHeaderField(header) ?? wordHeaderField(header);
 }
 
 export function parseCsv(input: string): CsvTable {
@@ -203,8 +224,16 @@ export function guessCsvMapping(table: CsvTable): CsvMapping {
   };
 
   if (table.hasHeader) {
+    // Pass 1: an exact header name wins regardless of column order, so "Key" always beats a
+    // later "Key Lock" column and "Title" always beats a later "Track ID" column.
     table.headers.forEach((header, column) => {
-      const field = headerField(header);
+      const field = exactHeaderField(header);
+      if (field && mapping[field] === null) take(field, column);
+    });
+    // Pass 2: a synonym word inside a longer name, only for columns no exact match already claimed.
+    table.headers.forEach((header, column) => {
+      if (used.has(column)) return;
+      const field = wordHeaderField(header);
       if (field && mapping[field] === null) take(field, column);
     });
   }

@@ -5,6 +5,7 @@ import type { KeyNotation } from '../core/keys';
 import { ALL_KEYS, bestConnections, buildWheelData, connectionPath, keyId, keyPoint, segmentPath } from '../core/wheel';
 import type { KeyConnection } from '../core/wheel';
 import type { KeyCode, Library, Track } from '../core/types';
+import { plural } from './format';
 
 const LAYOUT = { center: 210, innerR: 95, outerR: 165 };
 const RING_WIDTH = 54;
@@ -102,10 +103,18 @@ export function KeyWheelView(props: {
                 stroke={isSelected || isZoomed ? 'var(--focus)' : 'var(--border)'}
                 stroke-width={isSelected || isZoomed ? 2.5 : 1}
                 onClick={count > 0 ? toggle : undefined}
-                onKeyDown={count > 0 ? (e: KeyboardEvent) => (e.key === 'Enter' || e.key === ' ') && toggle() : undefined}
-                tabIndex={count > 0 ? 0 : undefined}
+                onKeyDown={
+                  count > 0
+                    ? (e: KeyboardEvent) => {
+                        if (e.key !== 'Enter' && e.key !== ' ') return;
+                        if (e.key === ' ') e.preventDefault();
+                        toggle();
+                      }
+                    : undefined
+                }
+                tabindex={count > 0 ? 0 : undefined}
                 role={count > 0 ? 'button' : undefined}
-                aria-label={`${keyLabel(key)}: ${count} tracks`}
+                aria-label={`${keyLabel(key)}: ${count} ${plural(count, 'track')}`}
               />
             );
           })}
@@ -124,7 +133,8 @@ export function KeyWheelView(props: {
       {zoomedKey && (
         <div class="wheel-zoom">
           <h3>
-            {formatKey(ALL_KEYS.find((k) => keyId(k) === zoomedKey) as KeyCode, notation)} ({zoomedTracks.length} tracks)
+            {formatKey(ALL_KEYS.find((k) => keyId(k) === zoomedKey) as KeyCode, notation)} ({zoomedTracks.length}{' '}
+            {plural(zoomedTracks.length, 'track')})
           </h3>
           <ul class="pick-list">
             {zoomedTracks.slice(0, 300).map((t) => (
