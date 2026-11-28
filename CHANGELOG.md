@@ -9,7 +9,7 @@ All notable changes to Crate Compass, grouped by the phase in [PLAN.md](PLAN.md)
 - Quick manual entry: correct a track's key or BPM in the next track panel, keyboard first, with the same key
   notations the app reads elsewhere; the track is marked "entered by you" and the flags that said it was missing or
   guessed fall away.
-- A pitch-fader range setting (+-6%, 10%, 16% or wide), used everywhere the pitch tip and BPM tolerance appear.
+- A pitch-fader range setting (6%, 10%, 16% or wide), used everywhere the pitch tip and BPM tolerance appear.
 - "No key lock" mode on the next track panel: shows the key a record lands in at a chosen pitch, and switches the
   suggestions to that shifted key.
 - A records view: vinyl tracks grouped by record, with side, position and RPM.
