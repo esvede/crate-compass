@@ -93,6 +93,12 @@ describe('samples and one-shots', () => {
   it('leaves a normal track alone', () => {
     expect(isSampleTrack(track('e', null, 'minor', 128, { title: 'Hollow Harbour', durationSec: 320 }))).toBe(false);
   });
+
+  it('does not call a record a sample just because it has no key and no BPM', () => {
+    // A Discogs collection or a plain M3U playlist: real music, with neither a key nor a tempo.
+    expect(isSampleTrack(track('f', null, 'minor', undefined, { title: 'Tidewater Notes' }))).toBe(false);
+    expect(isSampleTrack(track('g', null, 'minor', undefined, { title: 'Night Ferry', durationSec: 372 }))).toBe(false);
+  });
 });
 
 describe('the piles around one track', () => {

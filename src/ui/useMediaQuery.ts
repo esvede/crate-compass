@@ -19,3 +19,6 @@ export const PHONE_QUERY = '(max-width: 700px)';
 
 /** No motion at all: every animation in the app checks this before it runs. */
 export const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)';
+
+/** A finger rather than a mouse: no hover, so nothing may depend on it and no hint may mention it. */
+export const TOUCH_QUERY = '(hover: none)';

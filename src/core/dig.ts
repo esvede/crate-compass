@@ -90,16 +90,17 @@ const SAMPLE_NAME =
 const SAMPLE_PATH = /[\\/](sampler|samples|one[-_ ]?shots?|fx)[\\/]/i;
 
 /**
- * A one-shot or sample, not a track to mix into: no key, and then any of the usual signs. These sit
- * in a rekordbox collection next to real tracks and would otherwise fill the library list with
- * SNARE9 and CLAP, so the Dig screen hides them behind a count.
+ * A one-shot or sample, not a track to mix into: no key, and then one of the usual signs (a sampler
+ * folder, a name like SNARE9 or CLAP, or a running time of seconds). These sit in a collection next
+ * to real tracks and would otherwise fill the library list, so the Dig screen hides them behind a
+ * count. Missing a key and a BPM is not a sign on its own: a Discogs collection or a plain M3U
+ * playlist has neither for any of its records, and those are all real music.
  */
 export function isSampleTrack(track: Track): boolean {
   if (track.key) return false;
   if (track.source.path !== undefined && SAMPLE_PATH.test(track.source.path)) return true;
   if (SAMPLE_NAME.test(track.title)) return true;
-  if (track.durationSec !== undefined && track.durationSec < 30) return true;
-  return track.bpm === undefined;
+  return track.durationSec !== undefined && track.durationSec > 0 && track.durationSec < 30;
 }
 
 export type TempoMode = 'in' | 'half' | 'double' | 'out' | 'unknown';

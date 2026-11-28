@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
+import type { Dispatch, StateUpdater } from 'preact/hooks';
 import type { JSX } from 'preact';
 import { formatKey } from '../core/keys';
 import type { KeyNotation } from '../core/keys';
@@ -17,7 +18,7 @@ import { plural } from './format';
 import { DEFAULT_DIG_SETTINGS, loadDigSettings, saveDigSettings } from './digSettings';
 import type { DigSettings } from './digSettings';
 import { KeyGlyph } from './Key';
-import { PHONE_QUERY, REDUCED_MOTION_QUERY, useMediaQuery } from './useMediaQuery';
+import { PHONE_QUERY, REDUCED_MOTION_QUERY, TOUCH_QUERY, useMediaQuery } from './useMediaQuery';
 import { VirtualList } from './VirtualList';
 
 /**
@@ -57,11 +58,24 @@ const VISIBLE_STACKED = 7;
 const VISIBLE_FANNED = 5;
 /** How far apart the cards sit when a pile is fanned open, in px. */
 const FAN_STEP = 30;
+/**
+ * The one pile that opens upward has no empty cell to open into: it opens into room the table keeps
+ * free above it. Fewer cards a little closer together keep that room small, and every title still
+ * shows above the card in front of it.
+ */
+const VISIBLE_FANNED_UP = 4;
+const FAN_STEP_UP = 26;
+/** The room the table keeps above its top row, so the upward fan never leaves the table. */
+export const FAN_UP_REACH = (VISIBLE_FANNED_UP - 1) * FAN_STEP_UP;
 const FLIP_MS = 450;
 const SPRING = 'cubic-bezier(.2,.8,.2,1)';
 
+function visibleFanned(direction: number): number {
+  return direction === -1 ? VISIBLE_FANNED_UP : VISIBLE_FANNED;
+}
+
 function cardTransform(depth: number, fanned: boolean, direction: number): string {
-  if (fanned) return `translate(0px, ${(depth * FAN_STEP * direction).toFixed(1)}px)`;
+  if (fanned) return `translate(0px, ${(depth * (direction === -1 ? FAN_STEP_UP : FAN_STEP) * direction).toFixed(1)}px)`;
   const tilt = depth === 0 ? 0 : ((depth * 37) % 5) - 2;
   return `translate(${(depth * 1.5).toFixed(1)}px, ${(depth * 4 * direction).toFixed(1)}px) rotate(${tilt}deg) scale(${(1 - depth * 0.014).toFixed(3)})`;
 }
@@ -74,34 +88,67 @@ function tempoText(fit: TempoFit): string {
   return fit.delta === 0 ? 'same tempo' : `${fit.delta > 0 ? '+' : ''}${fit.delta} BPM`;
 }
 
-const HINTS = [
-  'Click any track in the list. It lands in the middle, and five piles grow around it, one per jump on the wheel.',
-  'Scroll, drag or use the arrow keys on a pile to flip through it like records in a bin. Hover it to fan it open.',
-  'Click a card to make it the new middle. The trail at the top takes you back, and so does Backspace.',
-];
+/** The three hints, worded for a pointer and keyboard, and for a finger: a phone has no hover and no arrow keys. */
+const HINTS = {
+  pointer: [
+    'Click any track in the list. It lands in the middle, and five piles grow around it, one per jump on the wheel.',
+    'Scroll, drag or use the arrow keys on a pile to flip through it like records in a bin. Hover it to fan it open.',
+    'Click a card to make it the new middle. The trail at the top takes you back, and so does Backspace.',
+  ],
+  touch: [
+    'Tap any track in the list. It lands in the middle, and the tracks that fit fall into piles, one per jump on the wheel.',
+    'Drag a pile up or down to flip through it like records in a bin. Tap its header to fan it open.',
+    'Tap a card to make it the new middle. The trail at the top takes you back.',
+  ],
+} as const;
+
+export const ALL_HINTS: readonly number[] = [0, 1, 2];
+
+/**
+ * What a dig remembers while the DJ looks at another tab: the route so far, the hints still open
+ * and the cards already met. The workspace owns it, so a tab switch does not wipe it.
+ */
+export interface DigSession {
+  trail: string[];
+  hints: readonly number[];
+  uncovered: ReadonlySet<string>;
+}
+
+export function newDigSession(): DigSession {
+  return { trail: [], hints: [0], uncovered: new Set<string>() };
+}
 
 export function DigView(props: {
   library: Library;
   notation: KeyNotation;
   selectedId: string | null;
   onSelect: (id: string) => void;
+  session: DigSession;
+  onSession: Dispatch<StateUpdater<DigSession>>;
 }): JSX.Element {
-  const { library, notation } = props;
+  const { library, notation, session, onSession } = props;
   const phone = useMediaQuery(PHONE_QUERY);
   const reduced = useMediaQuery(REDUCED_MOTION_QUERY);
+  const touch = useMediaQuery(TOUCH_QUERY);
+  const hints = touch ? HINTS.touch : HINTS.pointer;
 
   const [settings, setSettings] = useState<DigSettings>(loadDigSettings);
   const [tempoFilter, setTempoFilter] = useState<TempoFilter>('all');
   const [search, setSearch] = useState('');
   const [showSamples, setShowSamples] = useState(false);
-  const [trail, setTrail] = useState<string[]>(() => (props.selectedId === null ? [] : [props.selectedId]));
   const [offsets, setOffsets] = useState<Record<string, number>>({});
   const [fanned, setFanned] = useState<JumpKindId | null>(null);
   const [activeKind, setActiveKind] = useState<JumpKindId>('same');
-  const [uncovered, setUncovered] = useState<ReadonlySet<string>>(() => new Set<string>());
   const [justFound, setJustFound] = useState<string | null>(null);
   const ringTimer = useRef<number | null>(null);
-  const [hintsShown, setHintsShown] = useState<readonly number[]>([0]);
+  const { trail, uncovered, hints: hintsShown } = session;
+  const setTrail = (next: (t: string[]) => string[]): void => onSession((s) => ({ ...s, trail: next(s.trail) }));
+  const setUncovered = (next: (seen: ReadonlySet<string>) => ReadonlySet<string>): void =>
+    onSession((s) => ({ ...s, uncovered: next(s.uncovered) }));
+  const setHintsShown = (next: (shown: readonly number[]) => readonly number[]): void =>
+    onSession((s) => ({ ...s, hints: next(s.hints) }));
+  /** Set when a dig starts on a phone, so the new middle is scrolled into view once it is drawn. */
+  const scrollToCentre = useRef(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
 
   const stageRef = useRef<HTMLDivElement>(null);
@@ -211,6 +258,7 @@ export function DigView(props: {
     setFanned(null);
     uncover(track.id);
     props.onSelect(track.id);
+    if (phone) scrollToCentre.current = true;
     setHintsShown((shown) => (shown.includes(0) ? [1, 2] : shown.filter((n) => n !== 2)));
   };
 
@@ -349,6 +397,14 @@ export function DigView(props: {
       .addEventListener('finish', () => back.remove());
   });
 
+  // On a phone the list sits under the table, so a tap on a row would start a dig far above the
+  // finger: bring the new middle into view, once, after it is drawn.
+  useEffect(() => {
+    if (!scrollToCentre.current) return;
+    scrollToCentre.current = false;
+    centreRef.current?.scrollIntoView({ block: 'start', behavior: reduced ? 'auto' : 'smooth' });
+  }, [currentId]);
+
   // Backspace walks back up the trail, wherever the focus is as long as it is not in a text field.
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent): void => {
@@ -446,7 +502,7 @@ export function DigView(props: {
             {hintsShown.map((n) => (
               <div class="dig-hint" key={n}>
                 <span class="num dig-hint-n">{n + 1}</span>
-                <p>{HINTS[n]}</p>
+                <p>{hints[n]}</p>
                 <button type="button" class="link" aria-label={`Dismiss hint ${n + 1}`} onClick={() => dismissHint(n)}>
                   Hide
                 </button>
@@ -476,10 +532,10 @@ export function DigView(props: {
           )}
           {trail.length > 1 && (
             <button type="button" class="pill dig-back" onClick={() => goBackTo(trail.length - 2)}>
-              Back <span class="kbd">Bksp</span>
+              Back{!touch && <span class="kbd">Bksp</span>}
             </button>
           )}
-          <button type="button" class="pill dig-help" onClick={() => setHintsShown(hintsShown.length > 0 ? [] : [0, 1, 2])}>
+          <button type="button" class="pill dig-help" onClick={() => setHintsShown(() => ALL_HINTS)}>
             ?<span class="visually-hidden"> Show the three hints</span>
           </button>
         </nav>
@@ -609,7 +665,7 @@ export function DigView(props: {
           </span>
         </div>
 
-        <div class="dig-stage" ref={stageRef} data-phone={phone ? 'yes' : 'no'}>
+        <div class="dig-stage" ref={stageRef} data-phone={phone ? 'yes' : 'no'} style={{ '--fan-up-reach': `${FAN_UP_REACH}px` }}>
           <svg class="dig-lines" aria-hidden="true">
             <path ref={lineRef} class="dig-line" />
           </svg>
@@ -737,8 +793,16 @@ function PileView(props: {
   const open = props.fanned;
   const size = pile.shown.length;
   const drag = useRef({ active: false, moved: false, x: 0, y: 0, taken: 0 });
+  /**
+   * The kind of pointer that last pressed on this pile. A finger has no hover: a tap sends a
+   * compatibility mouseover before its click, and opening the fan on that moved another card under
+   * the finger before the click landed. So only a mouse fans on hover, and for a finger the header
+   * is the one switch.
+   */
+  const pointer = useRef<string>('mouse');
 
-  const visible = Math.min(size, open ? VISIBLE_FANNED : VISIBLE_STACKED);
+  const fanLimit = visibleFanned(direction);
+  const visible = Math.min(size, open ? fanLimit : VISIBLE_STACKED);
   const deeper = size - visible + pile.hidden;
 
   const style: Record<string, string | number> = props.phone
@@ -764,7 +828,11 @@ function PileView(props: {
           'waiting for a track'
         )}
       </span>
-      <p class="dig-pile-why">{pile.key ? pile.kind.why(pile.key) : ''}</p>
+      <p class="dig-pile-why">
+        {pile.key ? pile.kind.why(pile.key) : ''}
+        {/* A pile that opens upward has no room above its fan for this note, so it sits here. */}
+        {direction === -1 && deeper > 0 && <span class="num dig-pile-deeper">+{deeper} deeper, keep flipping</span>}
+      </p>
     </div>
   );
 
@@ -785,7 +853,7 @@ function PileView(props: {
         const depth = ((i - offset) % size + size) % size;
         const classes = ['dig-card'];
         if (depth === 0) classes.push('front');
-        if (depth >= (open ? VISIBLE_FANNED : VISIBLE_STACKED)) classes.push('deep');
+        if (depth >= (open ? fanLimit : VISIBLE_STACKED)) classes.push('deep');
         if (!isInTempo(card.tempo)) classes.push('off-tempo');
         if (!props.uncovered.has(card.track.id)) classes.push('unseen');
         if (props.justFound === card.track.id) classes.push('found');
@@ -795,9 +863,11 @@ function PileView(props: {
             type="button"
             data-card={card.track.id}
             class={classes.join(' ')}
-            style={{ transform: cardTransform(depth, open, direction), zIndex: open && direction === 1 ? depth + 1 : size - depth }}
+            // The stacking order goes through a custom property, not an inline z-index, so the
+            // stylesheet can still lift the card under the pointer above its neighbours.
+            style={{ transform: cardTransform(depth, open, direction), '--z': open && direction === 1 ? depth + 1 : size - depth }}
             tabIndex={-1}
-            onMouseEnter={() => {
+            onPointerEnter={() => {
               if (open) props.onUncover(card.track.id);
             }}
             onClick={(e) => {
@@ -816,7 +886,7 @@ function PileView(props: {
           </button>
         );
       })}
-      {deeper > 0 && <span class="dig-deeper num">+{deeper} deeper, keep flipping</span>}
+      {deeper > 0 && direction === 1 && <span class="dig-deeper num">+{deeper} deeper, keep flipping</span>}
     </div>
   );
 
@@ -828,9 +898,16 @@ function PileView(props: {
       tabIndex={0}
       role="group"
       aria-label={`${pile.kind.name}${pile.key ? `, ${formatKey(pile.key, props.notation)}` : ''}, ${size} ${plural(size, 'card')}`}
-      onMouseEnter={() => props.onFan(true)}
-      onMouseLeave={() => props.onFan(false)}
-      onFocus={() => props.onFan(true)}
+      onPointerEnter={(e) => {
+        if (e.pointerType === 'mouse') props.onFan(true);
+      }}
+      onPointerLeave={(e) => {
+        if (e.pointerType === 'mouse') props.onFan(false);
+      }}
+      onFocus={(e) => {
+        // Keyboard focus fans the pile open; the focus a tap gives it does not (see `pointer`).
+        if ((e.currentTarget as HTMLElement).matches(':focus-visible')) props.onFan(true);
+      }}
       onBlur={(e) => {
         if (!(e.currentTarget as HTMLElement).contains(e.relatedTarget as Node | null)) props.onFan(false);
       }}
@@ -841,6 +918,7 @@ function PileView(props: {
         props.onFlip(Math.sign(e.deltaY) || 1);
       }}
       onPointerDown={(e) => {
+        pointer.current = e.pointerType;
         drag.current = { active: true, moved: false, x: e.clientX, y: e.clientY, taken: 0 };
       }}
       onPointerMove={(e) => {
@@ -871,7 +949,7 @@ function PileView(props: {
         }, 0);
       }}
       onClick={(e) => {
-        if (props.phone && (e.target as HTMLElement).closest('.dig-pile-head')) props.onFan(!props.fanned);
+        if ((props.phone || pointer.current !== 'mouse') && (e.target as HTMLElement).closest('.dig-pile-head')) props.onFan(!props.fanned);
       }}
     >
       {direction === 1 ? (

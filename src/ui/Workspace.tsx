@@ -7,7 +7,8 @@ import type { PitchRange } from '../core/pitch';
 import type { DjSet, Library } from '../core/types';
 import { loadSets, loadSettings, saveSets, saveSettings } from '../storage/db';
 import { plural, trackLabel, trackMeta } from './format';
-import { DigView } from './DigView';
+import { DigView, newDigSession } from './DigView';
+import type { DigSession } from './DigView';
 import { Key } from './Key';
 import { KeyWheelView } from './KeyWheelView';
 import { LibraryView } from './LibraryView';
@@ -51,6 +52,8 @@ export function Workspace(props: { library: Library; onReset: () => void; onLibr
   const [pitchRange, setPitchRange] = useState<PitchRange>(DEFAULT_PITCH_RANGE);
   const [set, setSet] = useState<DjSet>(newSet);
   const [theme, setTheme] = useState<Theme>(() => loadTheme() ?? systemTheme());
+  // The dig lives here and not in the Dig tab, so a look at another tab does not wipe the trail.
+  const [digSession, setDigSession] = useState<DigSession>(newDigSession);
   const tabRefs = useRef(new Map<Tab, HTMLButtonElement>());
   const panelRef = useRef<HTMLDivElement>(null);
   const focusPanelOnNextTabChange = useRef(false);
@@ -193,7 +196,16 @@ export function Workspace(props: { library: Library; onReset: () => void; onLibr
         </button>
       </nav>
       <div ref={panelRef} id={`panel-${tab}`} role="tabpanel" aria-labelledby={`tab-${tab}`} tabindex={-1}>
-        {tab === 'dig' && <DigView library={library} notation={notation} selectedId={selectedId} onSelect={setSelectedId} />}
+        {tab === 'dig' && (
+          <DigView
+            library={library}
+            notation={notation}
+            selectedId={selectedId}
+            onSelect={setSelectedId}
+            session={digSession}
+            onSession={setDigSession}
+          />
+        )}
         {tab === 'report' && <Report library={library} notation={notation} formatName={FORMAT_NAMES[library.report.format]} onReset={props.onReset} />}
         {tab === 'library' && <LibraryView library={library} notation={notation} selectedId={selectedId} onSelect={selectAndDig} />}
         {tab === 'records' && <RecordView library={library} notation={notation} onSelect={selectAndDig} />}
