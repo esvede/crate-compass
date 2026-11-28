@@ -243,15 +243,74 @@ test('the card under the pointer comes to the top of a fanned pile', async ({ pa
   boxes.sort((a, b) => a.y - b.y);
   const middle = boxes[1] as (typeof boxes)[number];
   await page.mouse.move(middle.x + 40, middle.y + 8);
+  // Drawn on top means: the highest stacking order in its pile, and its face at full card height.
   await expect
     .poll(() =>
-      page.evaluate(
-        ([x, y]) => document.elementFromPoint(x as number, y as number)?.closest('.dig-card')?.getAttribute('data-card'),
-        [middle.x + middle.w / 2, middle.y + middle.h / 2],
-      ),
+      pile.locator('.dig-card:not(.deep)').evaluateAll((els) => {
+        const ranked = els
+          .map((e) => ({ id: e.getAttribute('data-card'), z: Number(getComputedStyle(e).zIndex) }))
+          .sort((a, b) => b.z - a.z);
+        return ranked[0]?.id;
+      }),
     )
     .toBe(middle.id);
+  const face = await pile.locator(`.dig-card[data-card="${middle.id}"] .dig-card-in`).boundingBox();
+  expect(face?.height ?? 0).toBeGreaterThanOrEqual(70);
 });
+
+/**
+ * A slow sweep of the mouse through an open fan, 3px at a time, the way a DJ reads down a pile:
+ * every card in the fan has to come up under the pointer at least once, going down and going up.
+ * The card that lifts may never swallow the strip of the next one.
+ */
+for (const kind of ['down', 'same'] as const) {
+  test(`a sweep through the open ${kind} pile reaches every card, in both directions`, async ({ page }) => {
+    await page.setViewportSize({ width: 1366, height: 1000 });
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Try the demo library' }).click();
+    await page.locator('.dig-row').nth(4).click();
+    const pile = page.locator(`.dig-pile[data-pile="${kind}"]`);
+    await pile.locator('.dig-pile-head').hover();
+    await expect(pile).toHaveClass(/fanned/);
+    await page.waitForTimeout(500);
+
+    await page.evaluate(() => {
+      const w = window as unknown as { hovered: Set<string> };
+      w.hovered = new Set();
+      document.addEventListener('pointerover', (e) => {
+        const id = (e.target as Element | null)?.closest('.dig-card')?.getAttribute('data-card');
+        if (id) w.hovered.add(id);
+      });
+    });
+    const faces = await pile.locator('.dig-card:not(.deep)').evaluateAll((els) =>
+      els.map((e) => ({ id: e.getAttribute('data-card') as string, ...e.getBoundingClientRect().toJSON() })),
+    );
+    expect(faces.length).toBeGreaterThanOrEqual(4);
+    const x = Math.round((faces[0]?.left ?? 0) + 120);
+    const top = Math.min(...faces.map((f) => f.top)) + 2;
+    const bottom = Math.max(...faces.map((f) => f.top + 76)) - 2;
+    const ids = faces.map((f) => f.id).sort();
+    const hovered = (): Promise<string[]> =>
+      page.evaluate(() => [...(window as unknown as { hovered: Set<string> }).hovered].sort());
+    // Starting over counts the card already under the pointer: it got its pointerover earlier.
+    const reset = (): Promise<void> =>
+      page.evaluate(() => {
+        const w = window as unknown as { hovered: Set<string> };
+        w.hovered.clear();
+        const under = document.querySelector('.dig-card:hover')?.getAttribute('data-card');
+        if (under) w.hovered.add(under);
+      });
+
+    await page.mouse.move(x, top);
+    await reset();
+    for (let y = top; y <= bottom; y += 3) await page.mouse.move(x, y);
+    expect(await hovered(), 'sweeping down').toEqual(ids);
+
+    await reset();
+    for (let y = bottom; y >= top; y -= 3) await page.mouse.move(x, y);
+    expect(await hovered(), 'sweeping up').toEqual(ids);
+  });
+}
 
 test('the pile that opens upward stays on the table, and its sentence stays off the middle', async ({ page }) => {
   await page.setViewportSize({ width: 1366, height: 768 });

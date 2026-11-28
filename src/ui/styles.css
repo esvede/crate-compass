@@ -1763,13 +1763,16 @@ button.dig-card {
   pointer-events: none;
 }
 
+/* The face of a card is always full size, and the pointer goes through it to the button: in an
+   open fan the button is cut to the strip of the card that shows (see DigView.tsx). */
 .dig-card-in {
   position: relative;
   display: grid;
   gap: 1px;
   align-content: start;
   width: 100%;
-  height: 100%;
+  height: var(--card-h);
+  pointer-events: none;
   padding: 8px 10px;
   background: var(--bg);
   border: 1px solid color-mix(in oklab, var(--kind-colour) 50%, var(--line));

@@ -284,7 +284,8 @@ export function DigView(props: {
     if (fromCard && kind && !reduced) {
       const title = centreRef.current?.querySelector('.dig-centre-title');
       flight.current = {
-        from: fromCard.getBoundingClientRect(),
+        // The face of the card, not its button: in an open fan the button is only the strip that shows.
+        from: (fromCard.querySelector('.dig-card-in') ?? fromCard).getBoundingClientRect(),
         title: track.title,
         kind,
         oldTitle: title ? title.getBoundingClientRect() : null,
@@ -1001,6 +1002,11 @@ function PileView(props: {
         if (!props.uncovered.has(card.track.id)) classes.push('unseen');
         if (props.justFound === card.track.id) classes.push('found');
         const tip = pitchTipText(props.fromBpm, card.track.bpm, props.pitchRange);
+        // In an open fan a card can be pointed at only on the strip of it that shows: the card that
+        // lifts under the pointer covers the strips next to it, and if its whole face still caught
+        // the pointer, a sweep in that direction would skip the next card. The face is drawn full
+        // size; only the button around it, which takes the pointer, is cut to the strip.
+        const strip = !open ? null : direction === 1 ? (depth < visible - 1 ? FAN_STEP : null) : depth > 0 ? FAN_STEP_UP : null;
         return (
           <button
             key={card.track.id}
@@ -1009,7 +1015,11 @@ function PileView(props: {
             class={classes.join(' ')}
             // The stacking order goes through a custom property, not an inline z-index, so the
             // stylesheet can still lift the card under the pointer above its neighbours.
-            style={{ transform: cardTransform(depth, open, direction), '--z': open && direction === 1 ? depth + 1 : size - depth }}
+            style={{
+              transform: cardTransform(depth, open, direction),
+              '--z': open && direction === 1 ? depth + 1 : size - depth,
+              ...(strip === null ? {} : { height: `${strip}px` }),
+            }}
             tabIndex={-1}
             onPointerEnter={() => {
               if (open) props.onUncover(card.track.id);
