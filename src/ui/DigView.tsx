@@ -19,6 +19,7 @@ import {
 import type { DigCard, JumpKindId, Pile, TempoFilter, TempoFit } from '../core/dig';
 import type { Library, Track } from '../core/types';
 import { plural } from './format';
+import { clampPitch, readPitchOnLeave, readPitchWhileTyping, showPitch } from './pitchInput';
 import { DEFAULT_DIG_SETTINGS, loadDigSettings, saveDigSettings } from './digSettings';
 import type { DigSettings } from './digSettings';
 import { KeyGlyph } from './Key';
@@ -682,20 +683,10 @@ export function DigView(props: {
               {settings.noKeyLock && (
                 <label class="dig-slider">
                   pitch
-                  <input
-                    type="number"
-                    class="num-input dig-pitch"
-                    aria-label="Pitch change, without key lock"
-                    min={-props.pitchRange}
-                    max={props.pitchRange}
-                    step={0.1}
+                  <PitchField
                     value={session.pitch}
-                    onInput={(e) => {
-                      const n = Number(e.currentTarget.value);
-                      if (!Number.isFinite(n)) return;
-                      const next = Math.max(-props.pitchRange, Math.min(props.pitchRange, n));
-                      onSession((s) => ({ ...s, pitch: next }));
-                    }}
+                    range={props.pitchRange}
+                    onChange={(next) => onSession((s) => ({ ...s, pitch: next }))}
                   />
                   %
                 </label>
@@ -806,6 +797,55 @@ export function DigView(props: {
         </div>
       </div>
     </section>
+  );
+}
+
+/**
+ * The pitch without key lock, typed in. The field keeps its own text while the DJ types, so a
+ * half-typed "-" or "4," never turns into 0 and jumps back; a finished number is applied at once,
+ * the rest when the field is left or Enter is pressed. The arrow keys step by 0.1, with Shift by 1.
+ */
+function PitchField(props: { value: number; range: number; onChange: (pitch: number) => void }): JSX.Element {
+  const [draft, setDraft] = useState<string | null>(null);
+  const apply = (n: number): void => props.onChange(clampPitch(n, props.range));
+  const settle = (text: string): void => {
+    const n = readPitchOnLeave(text);
+    if (n !== null) apply(n);
+    setDraft(null);
+  };
+  return (
+    <input
+      type="text"
+      inputMode="decimal"
+      role="spinbutton"
+      class="num-input dig-pitch"
+      aria-label="Pitch change, without key lock"
+      aria-valuemin={-props.range}
+      aria-valuemax={props.range}
+      aria-valuenow={props.value}
+      autoComplete="off"
+      spellcheck={false}
+      value={draft ?? showPitch(props.value)}
+      onInput={(e) => {
+        const text = e.currentTarget.value;
+        setDraft(text);
+        const n = readPitchWhileTyping(text);
+        if (n !== null) apply(n);
+      }}
+      onBlur={(e) => settle(e.currentTarget.value)}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter') {
+          settle(e.currentTarget.value);
+          return;
+        }
+        if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
+        e.preventDefault();
+        const step = (e.shiftKey ? 1 : 0.1) * (e.key === 'ArrowUp' ? 1 : -1);
+        const base = readPitchOnLeave(e.currentTarget.value) ?? props.value;
+        setDraft(null);
+        apply(base + step);
+      }}
+    />
   );
 }
 

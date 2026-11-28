@@ -103,6 +103,42 @@ test('the settings on the board survive a reload', async ({ page }) => {
   await expect(page.locator('.dig-pile')).toHaveCount(5);
 });
 
+test('a pitch is typed key by key: a minus sign and a decimal comma both survive', async ({ page }) => {
+  await importFixture(page);
+  await page.getByRole('button', { name: /Anchor/ }).first().click();
+  await page.getByRole('button', { name: 'No key lock' }).click();
+  const field = page.getByLabel('Pitch change, without key lock');
+
+  // Select what is there and type over it, one key at a time, the way a DJ does: no fill().
+  await field.click();
+  await page.keyboard.press('Control+A');
+  await page.keyboard.type('-3.3', { delay: 30 });
+  await expect(field).toHaveValue('-3.3');
+  await expect(page.locator('.dig-centre-pitch')).toContainText('-3.3%');
+
+  await page.keyboard.press('Control+A');
+  await page.keyboard.type('4,5', { delay: 30 });
+  await expect(field).toHaveValue('4,5');
+  await expect(page.locator('.dig-centre-pitch')).toContainText('+4.5%');
+
+  // Leaving the field shows the number as the app reads it.
+  await page.keyboard.press('Tab');
+  await expect(field).toHaveValue('4.5');
+
+  // A field emptied and left keeps the last pitch rather than falling to 0.
+  await field.click();
+  await page.keyboard.press('Control+A');
+  await page.keyboard.press('Backspace');
+  await page.keyboard.press('Tab');
+  await expect(field).toHaveValue('4.5');
+
+  // The arrow keys still step it, as they did on the number field.
+  await field.click();
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('ArrowDown');
+  await expect(field).toHaveValue('4.3');
+});
+
 test('a counter narrows the table to what is in tempo', async ({ page }) => {
   await importFixture(page);
   await page.getByRole('button', { name: /Anchor/ }).first().click();
