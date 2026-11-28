@@ -171,7 +171,7 @@ p {
 
 .lead {
   color: var(--ink-2);
-  max-width: 70ch;
+  text-wrap: pretty;
   margin-bottom: var(--space-3);
 }
 
