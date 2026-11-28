@@ -431,6 +431,13 @@ test('the mark in every kind pill stays inside its circle', async ({ page }) => 
       .filter((m) => m.spill > 0.5),
   );
   expect(spills).toEqual([]);
+  // And the way the mark gets its size leaves every other pill's outline alone.
+  const reset = await page.getByRole('button', { name: 'Reset' }).evaluate((b) => {
+    const s = getComputedStyle(b);
+    return { line: s.borderTopColor, ink: s.color, width: s.borderTopWidth };
+  });
+  expect(reset.width).toBe('1px');
+  expect(reset.line).toBe(reset.ink);
 });
 
 test('the trail survives a look at another tab, and "?" always brings back all three hints', async ({ page }) => {

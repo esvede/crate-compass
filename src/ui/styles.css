@@ -1392,21 +1392,21 @@ button.dig-crumb.here {
 
 /* The mark is one line of the pill high. Its own small font would make "1lh" its own, smaller line,
    too small for "rel": so the pill hands its line height down as a registered length, in pixels. */
-@property --pill-line {
+@property --kind-mark-size {
   syntax: '<length>';
   inherits: true;
   initial-value: 17px;
 }
 
 .pill.kind {
-  --pill-line: 1lh;
+  --kind-mark-size: 1lh;
 }
 
 .pill.kind .kind-mark {
   display: inline-grid;
   place-items: center;
-  width: var(--pill-line);
-  height: var(--pill-line);
+  width: var(--kind-mark-size);
+  height: var(--kind-mark-size);
   margin-left: calc(var(--py) - var(--px));
   border-radius: 50%;
   background: var(--kind-colour);
