@@ -1,6 +1,7 @@
 import { keyFromWheel, wheelNumber } from './keys';
 import { isSameTrack, keyRelation } from './matcher';
 import type { KeyRelationType } from './matcher';
+import { compareBpm } from './pitch';
 import type { KeyCode, Track } from './types';
 
 /**
@@ -105,30 +106,30 @@ export function isSampleTrack(track: Track): boolean {
 
 export type TempoMode = 'in' | 'half' | 'double' | 'out' | 'unknown';
 
+/**
+ * How the next track's tempo fits, in the one unit a DJ moves: the pitch on their own fader. The
+ * same rule the matcher and the router use (`compareBpm` against the pitch range in the header), so
+ * "in tempo" means the same thing on every screen: the fader reaches it.
+ */
 export interface TempoFit {
-  /** BPM the next track is away from the current one, after any half or double reading. */
-  delta: number | null;
+  /** Pitch in percent on the next track that runs it with this one, one decimal; null without a BPM. */
+  pitch: number | null;
+  /** 'half' and 'double': the next track runs at half or double the tempo once pitched. */
   mode: TempoMode;
 }
 
-/** A tolerance this high means the DJ does not want the tempo to narrow anything down. */
-export const ANY_TOLERANCE = 16;
 /** A pile size this high means "show them all". */
 export const ALL_PER_PILE = 20;
 
-export const DEFAULT_TOLERANCE = 6;
 export const DEFAULT_PER_PILE = 8;
 
-/** How far the next track's tempo is from this one, allowing for a half or double time reading. */
-export function tempoFit(fromBpm: number | undefined, toBpm: number | undefined, tolerance: number): TempoFit {
-  if (fromBpm === undefined || toBpm === undefined) return { delta: null, mode: 'unknown' };
-  const delta = Math.round((toBpm - fromBpm) * 10) / 10;
-  if (tolerance >= ANY_TOLERANCE || Math.abs(delta) <= tolerance) return { delta, mode: 'in' };
-  const halved = Math.round((toBpm * 2 - fromBpm) * 10) / 10;
-  if (Math.abs(halved) <= tolerance) return { delta: halved, mode: 'half' };
-  const doubled = Math.round((toBpm - fromBpm * 2) * 10) / 10;
-  if (Math.abs(doubled) <= tolerance) return { delta: doubled, mode: 'double' };
-  return { delta, mode: 'out' };
+/** The pitch the next track needs, also at half or double time, and whether a fader of `range` percent reaches it. */
+export function tempoFit(fromBpm: number | undefined, toBpm: number | undefined, range: number): TempoFit {
+  const match = compareBpm(fromBpm, toBpm, range);
+  if (match === null) return { pitch: null, mode: 'unknown' };
+  const pitch = Math.round(match.pitchPercent * 10) / 10 || 0;
+  if (!match.compatible) return { pitch, mode: 'out' };
+  return { pitch, mode: match.relation === 'same' ? 'in' : match.relation };
 }
 
 export function isInTempo(fit: TempoFit): boolean {
@@ -144,7 +145,8 @@ export type TempoFilter = 'all' | 'in' | 'off';
 
 export interface DigOptions {
   kinds: readonly JumpKindId[];
-  tolerance: number;
+  /** The pitch fader range in percent, from the header: what it reaches is in tempo. */
+  range: number;
   maxPerPile: number;
   tempoFilter: TempoFilter;
 }
@@ -163,8 +165,8 @@ export interface Pile {
 }
 
 function byTempoThenTitle(a: DigCard, b: DigCard): number {
-  const da = a.tempo.delta === null ? 999 : Math.abs(a.tempo.delta);
-  const db = b.tempo.delta === null ? 999 : Math.abs(b.tempo.delta);
+  const da = a.tempo.pitch === null ? 999 : Math.abs(a.tempo.pitch);
+  const db = b.tempo.pitch === null ? 999 : Math.abs(b.tempo.pitch);
   return da - db || a.track.title.localeCompare(b.track.title);
 }
 
@@ -185,7 +187,7 @@ export function buildPiles(current: Track | null, tracks: readonly Track[], opti
       if (kindId === null) continue;
       const bucket = buckets.get(kindId);
       if (!bucket) continue;
-      bucket.push({ track, tempo: tempoFit(current.bpm, track.bpm, options.tolerance) });
+      bucket.push({ track, tempo: tempoFit(current.bpm, track.bpm, options.range) });
     }
   }
   return kinds.map((kind) => {

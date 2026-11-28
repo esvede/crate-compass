@@ -6,7 +6,7 @@ const fixture = (name: string): string => fileURLToPath(new URL(`../tests/fixtur
 
 /**
  * The counts every pile header shows, worked out by hand from tests/fixtures/dig.csv with Anchor
- * (8A, 128 BPM) in the middle and a tempo tolerance of 6 BPM:
+ * (8A, 128 BPM) in the middle and the default pitch range of 10%: in tempo is what that fader reaches.
  *
  *   same     Same One 130, Same Two 126, Same Three 150   3 in the key, 2 of them in tempo
  *   up       Up One 128 (9A)                              1 and 1
@@ -137,6 +137,41 @@ test('a pitch is typed key by key: a minus sign and a decimal comma both survive
   await page.keyboard.press('ArrowDown');
   await page.keyboard.press('ArrowDown');
   await expect(field).toHaveValue('4.3');
+});
+
+test('a card says its tempo once, as pitch on the fader, by the pitch range in the header', async ({ page }) => {
+  await importFixture(page);
+  await page.getByRole('button', { name: /Anchor/ }).first().click();
+  const tempoOf = (title: string) =>
+    page.locator('.dig-card', { has: page.locator('.dig-card-title', { hasText: new RegExp(`^${title}$`) }) }).locator('.dig-card-tempo');
+
+  // Anchor runs at 128: Same One at 130 needs -1.5%, Same Three at 150 needs -14.7%.
+  await expect(tempoOf('Same One')).toHaveText('pitch -1.5%');
+  await expect(tempoOf('Up One')).toHaveText('same tempo');
+  await expect(tempoOf('Same Three')).toHaveText('beyond ±10%');
+  for (const text of await page.locator('.dig-card-tempo').allInnerTexts()) {
+    expect(text).toMatch(/^(same tempo|pitch [+-][\d.]+%|(half|double) time(, pitch [+-][\d.]+%)?|beyond ±\d+%|no BPM)$/);
+  }
+  // One rule for tempo on every screen: the Dig board has no tolerance of its own.
+  await expect(page.getByLabel('BPM tolerance')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /in tempo at ±10%/ })).toBeVisible();
+
+  await page.locator('#pitch-range').selectOption('16');
+  await expect(tempoOf('Same Three')).toHaveText('pitch -14.7%');
+  await expect(page.locator('.dig-pile[data-pile="same"] .dig-pile-count')).toHaveText('3 in tempo of 3');
+});
+
+test('without key lock a card warns where the pitch takes its key', async ({ page }) => {
+  await importFixture(page);
+  await page.getByRole('button', { name: /Anchor/ }).first().click();
+  const card = (title: string) => page.locator('.dig-card', { has: page.locator('.dig-card-title', { hasText: new RegExp(`^${title}$`) }) });
+  await expect(page.locator('.dig-card-shift')).toHaveCount(0);
+
+  await page.getByRole('button', { name: 'No key lock' }).click();
+  // -1.5% is a quarter of a semitone: Same One no longer sits in 8A, it sits between two keys.
+  await expect(card('Same One').locator('.dig-card-shift')).toHaveText('between keys');
+  // Up One needs no pitch, so its key does not move.
+  await expect(card('Up One').locator('.dig-card-shift')).toHaveCount(0);
 });
 
 test('a counter narrows the table to what is in tempo', async ({ page }) => {

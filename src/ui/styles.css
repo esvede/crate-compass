@@ -1793,7 +1793,24 @@ button.dig-card {
 }
 
 .dig-card-artist {
+  min-width: 0;
   font-size: 0.6875rem;
+}
+
+/* The artist line, with room at its end for where the key goes without key lock. */
+.dig-card-sub {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.dig-card-shift {
+  flex: none;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  color: var(--warning);
 }
 
 .dig-card-foot {
@@ -2175,11 +2192,6 @@ button.dig-edit-open {
 
 input.dig-pitch {
   width: 6ch;
-}
-
-.dig-card-pitch {
-  color: var(--ink-2);
-  font-weight: 500;
 }
 
 /* Editing the middle track: a dialog over the board, so the table never grows to make room. */

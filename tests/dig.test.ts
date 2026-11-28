@@ -3,7 +3,6 @@ import { keyFromWheel } from '../src/core/keys';
 import {
   ALL_KIND_IDS,
   ALL_PER_PILE,
-  ANY_TOLERANCE,
   buildPiles,
   isSampleTrack,
   JUMP_KINDS,
@@ -29,7 +28,7 @@ function track(id: string, wheel: number | null, mode: 'minor' | 'major', bpm?: 
 
 const options = (over: Partial<DigOptions> = {}): DigOptions => ({
   kinds: ALL_KIND_IDS,
-  tolerance: 6,
+  range: 10,
   maxPerPile: 8,
   tempoFilter: 'all',
   ...over,
@@ -57,23 +56,27 @@ describe('the five jumps', () => {
   });
 });
 
-describe('tempo fit', () => {
-  it('is in tempo inside the tolerance and out beyond it', () => {
-    expect(tempoFit(128, 130, 6)).toEqual({ delta: 2, mode: 'in' });
-    expect(tempoFit(128, 150, 6)).toEqual({ delta: 22, mode: 'out' });
+describe('tempo fit, in pitch on the fader', () => {
+  it('is the pitch the next track needs, in tempo while the fader reaches it', () => {
+    // 128 / 130 - 1 = -1.54%; 128 / 150 - 1 = -14.67%.
+    expect(tempoFit(128, 130, 10)).toEqual({ pitch: -1.5, mode: 'in' });
+    expect(tempoFit(128, 150, 10)).toEqual({ pitch: -14.7, mode: 'out' });
+    expect(tempoFit(128, 150, 16)).toEqual({ pitch: -14.7, mode: 'in' });
+    expect(tempoFit(128, 128, 6)).toEqual({ pitch: 0, mode: 'in' });
   });
 
   it('reads a half or double tempo as a fit', () => {
-    expect(tempoFit(140, 70, 6)).toEqual({ delta: 0, mode: 'half' });
-    expect(tempoFit(70, 140, 6)).toEqual({ delta: 0, mode: 'double' });
+    expect(tempoFit(140, 70, 6)).toEqual({ pitch: 0, mode: 'half' });
+    expect(tempoFit(70, 140, 6)).toEqual({ pitch: 0, mode: 'double' });
+    expect(tempoFit(140, 68, 6)).toEqual({ pitch: 2.9, mode: 'half' });
   });
 
-  it('takes anything when the tolerance is all the way up', () => {
-    expect(tempoFit(90, 175, ANY_TOLERANCE).mode).toBe('in');
+  it('takes nearly anything on a wide fader', () => {
+    expect(tempoFit(90, 175, 100).mode).not.toBe('out');
   });
 
   it('knows nothing when a BPM is missing', () => {
-    expect(tempoFit(128, undefined, 6)).toEqual({ delta: null, mode: 'unknown' });
+    expect(tempoFit(128, undefined, 6)).toEqual({ pitch: null, mode: 'unknown' });
   });
 });
 

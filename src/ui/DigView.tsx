@@ -3,21 +3,21 @@ import type { Dispatch, StateUpdater } from 'preact/hooks';
 import type { JSX } from 'preact';
 import { formatKey, transpose } from '../core/keys';
 import type { KeyNotation } from '../core/keys';
-import { BETWEEN_KEYS_CENTS, compareBpm, formatPitch, keyAtPitch, pitchRangeLabel } from '../core/pitch';
+import { BETWEEN_KEYS_CENTS, formatPitch, keyAtPitch, pitchRangeLabel } from '../core/pitch';
 import type { PitchRange } from '../core/pitch';
 import { applyManualEditToLibrary } from '../core/trackEdit';
 import type { ManualEdit } from '../core/trackEdit';
 import {
   ALL_KIND_IDS,
   ALL_PER_PILE,
-  ANY_TOLERANCE,
   buildPiles,
   isInTempo,
   isSampleTrack,
   JUMP_KINDS,
 } from '../core/dig';
-import type { DigCard, JumpKindId, Pile, TempoFilter, TempoFit } from '../core/dig';
+import type { DigCard, JumpKindId, Pile, TempoFilter } from '../core/dig';
 import type { Library, Track } from '../core/types';
+import { keyShiftText, tempoText } from './digText';
 import { plural } from './format';
 import { clampPitch, readPitchOnLeave, readPitchWhileTyping, showPitch } from './pitchInput';
 import { DEFAULT_DIG_SETTINGS, loadDigSettings, saveDigSettings } from './digSettings';
@@ -86,14 +86,6 @@ function cardTransform(depth: number, fanned: boolean, direction: number): strin
   return `translate(${(depth * 1.5).toFixed(1)}px, ${(depth * 4 * direction).toFixed(1)}px) rotate(${tilt}deg) scale(${(1 - depth * 0.014).toFixed(3)})`;
 }
 
-function tempoText(fit: TempoFit): string {
-  if (fit.delta === null) return 'no BPM';
-  if (fit.mode === 'out') return `${fit.delta > 0 ? '+' : ''}${fit.delta} off`;
-  if (fit.mode === 'half') return 'half time';
-  if (fit.mode === 'double') return 'double time';
-  return fit.delta === 0 ? 'same tempo' : `${fit.delta > 0 ? '+' : ''}${fit.delta} BPM`;
-}
-
 /** The three hints, worded for a pointer and keyboard, and for a finger: a phone has no hover and no arrow keys. */
 const HINTS = {
   pointer: [
@@ -124,13 +116,6 @@ export interface DigSession {
 
 export function newDigSession(): DigSession {
   return { trail: [], hints: [0], uncovered: new Set<string>(), pitch: 0 };
-}
-
-/** The pitch the next track needs to run with this one, on the DJ's own fader; null when it needs none. */
-function pitchTipText(fromBpm: number | undefined, toBpm: number | undefined, range: PitchRange): string | null {
-  const match = compareBpm(fromBpm, toBpm, range);
-  if (!match || Math.abs(match.pitchPercent) < 0.05) return null;
-  return match.compatible ? `pitch ${formatPitch(match.pitchPercent)}` : `beyond ${pitchRangeLabel(range)}`;
 }
 
 export function DigView(props: {
@@ -223,8 +208,8 @@ export function DigView(props: {
   );
 
   const piles = useMemo(
-    () => buildPiles(digFrom, library.tracks, { kinds, tolerance: settings.tolerance, maxPerPile: settings.maxPerPile, tempoFilter }),
-    [current, library, kinds, settings.tolerance, settings.maxPerPile, tempoFilter, pitch],
+    () => buildPiles(digFrom, library.tracks, { kinds, range: props.pitchRange, maxPerPile: settings.maxPerPile, tempoFilter }),
+    [current, library, kinds, props.pitchRange, settings.maxPerPile, tempoFilter, pitch],
   );
 
   // The counters are about the whole hand, not about the pile that happens to be on screen on a
@@ -234,12 +219,12 @@ export function DigView(props: {
       phone
         ? buildPiles(digFrom, library.tracks, {
             kinds: settings.kinds,
-            tolerance: settings.tolerance,
+            range: props.pitchRange,
             maxPerPile: settings.maxPerPile,
             tempoFilter,
           })
         : piles,
-    [phone, piles, current, library, settings, tempoFilter, pitch],
+    [phone, piles, current, library, settings, props.pitchRange, tempoFilter, pitch],
   );
   const totals = useMemo(
     () => ({
@@ -647,19 +632,6 @@ export function DigView(props: {
                 </div>
               )}
               <label class="dig-slider">
-                tempo
-                <input
-                  type="range"
-                  min={0}
-                  max={ANY_TOLERANCE}
-                  step={1}
-                  aria-label="BPM tolerance"
-                  value={settings.tolerance}
-                  onInput={(e) => update({ ...settings, tolerance: Number(e.currentTarget.value) })}
-                />
-                <b class="num">{settings.tolerance >= ANY_TOLERANCE ? 'any' : `+/-${settings.tolerance}`}</b>
-              </label>
-              <label class="dig-slider">
                 per pile
                 <input
                   type="range"
@@ -716,7 +688,8 @@ export function DigView(props: {
               aria-pressed={tempoFilter === id}
               onClick={() => setTempoFilter(tempoFilter === id ? 'all' : id)}
             >
-              <b class="num">{totals[id].toLocaleString('en')}</b> {id === 'all' ? 'matches' : id === 'in' ? 'in tempo' : 'off tempo'}
+              <b class="num">{totals[id].toLocaleString('en')}</b>{' '}
+              {id === 'all' ? 'matches' : id === 'in' ? inTempoLabel(props.pitchRange) : 'off tempo'}
             </button>
           ))}
           <span class="muted dig-counter-note">a counter is also a quick filter</span>
@@ -783,8 +756,8 @@ export function DigView(props: {
               onUncover={uncover}
               onKeyDown={(e) => onKindKey(e, pile)}
               onSwipe={stepKind}
-              fromBpm={digFrom?.bpm}
               pitchRange={props.pitchRange}
+              noKeyLock={settings.noKeyLock}
             />
           ))}
 
@@ -848,6 +821,11 @@ function PitchField(props: { value: number; range: number; onChange: (pitch: num
       }}
     />
   );
+}
+
+/** The in-tempo counter names the rule it counts by: the pitch range picked in the header. */
+function inTempoLabel(range: PitchRange): string {
+  return range === 100 ? 'in tempo' : `in tempo at ${pitchRangeLabel(range)}`;
 }
 
 /** The record a track sits on and whether the DJ typed it in: the facts under the middle's BPM. */
@@ -928,8 +906,8 @@ function PileView(props: {
   onUncover: (id: string) => void;
   onKeyDown: (e: KeyboardEvent) => void;
   onSwipe: (step: number) => void;
-  fromBpm: number | undefined;
   pitchRange: PitchRange;
+  noKeyLock: boolean;
 }): JSX.Element {
   const { pile, offset } = props;
   const place = PLACES[pile.kind.id];
@@ -1001,7 +979,7 @@ function PileView(props: {
         if (!isInTempo(card.tempo)) classes.push('off-tempo');
         if (!props.uncovered.has(card.track.id)) classes.push('unseen');
         if (props.justFound === card.track.id) classes.push('found');
-        const tip = pitchTipText(props.fromBpm, card.track.bpm, props.pitchRange);
+        const shift = props.noKeyLock ? keyShiftText(card.track.key, card.tempo, props.notation) : null;
         // In an open fan a card can be pointed at only on the strip of it that shows: the card that
         // lifts under the pointer covers the strips next to it, and if its whole face still caught
         // the pointer, a sweep in that direction would skip the next card. The face is drawn full
@@ -1031,13 +1009,17 @@ function PileView(props: {
           >
             <span class="dig-card-in">
               <span class="ellipsis dig-card-title">{card.track.title}</span>
-              <span class="ellipsis muted dig-card-artist">{card.track.artist}</span>
+              <span class="dig-card-sub">
+                <span class="ellipsis muted dig-card-artist">{card.track.artist}</span>
+                {shift !== null && (
+                  <span class="num dig-card-shift" title={`Without key lock, ${tempoText(card.tempo, props.pitchRange)} moves the key: ${shift}`}>
+                    {shift}
+                  </span>
+                )}
+              </span>
               <span class="dig-card-foot num">
                 <span>{card.track.bpm ?? '-'} BPM</span>
-                <span class={isInTempo(card.tempo) ? 'dig-card-tempo' : 'dig-card-tempo off'}>
-                  {tempoText(card.tempo)}
-                  {tip !== null && <span class="dig-card-pitch">, {tip}</span>}
-                </span>
+                <span class={isInTempo(card.tempo) ? 'dig-card-tempo' : 'dig-card-tempo off'}>{tempoText(card.tempo, props.pitchRange)}</span>
               </span>
             </span>
           </button>
