@@ -2,7 +2,7 @@ import { transpose } from './keys';
 import type { KeyCode } from './types';
 
 /** Pitch fader ranges as found on club players. 100 is "wide". */
-export const PITCH_RANGES = [6, 10, 16, 100] as const;
+export const PITCH_RANGES = [6, 8, 10, 16, 100] as const;
 export type PitchRange = (typeof PITCH_RANGES)[number];
 export const DEFAULT_PITCH_RANGE: PitchRange = 10;
 
@@ -19,6 +19,12 @@ export function semitonesAtPitch(pitchPercent: number): number {
 export function pitchForSemitones(semitones: number): number {
   return (2 ** (semitones / 12) - 1) * 100;
 }
+
+/**
+ * More than a quarter tone off the nearest key: calling that "this lands in 8A" would be a lie, so
+ * the app names both keys it sits between instead.
+ */
+export const BETWEEN_KEYS_CENTS = 25;
 
 export interface KeyAtPitch {
   /** Nearest key the track lands in. */

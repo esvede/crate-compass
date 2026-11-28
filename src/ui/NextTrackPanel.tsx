@@ -1,12 +1,20 @@
-import { useMemo, useState } from 'preact/hooks';
+import { useEffect, useMemo, useState } from 'preact/hooks';
 import type { JSX } from 'preact';
-import { formatKey } from '../core/keys';
+import { formatKey, transpose } from '../core/keys';
 import type { KeyNotation } from '../core/keys';
 import { findMatches, SAFE_SCORE } from '../core/matcher';
 import type { Match } from '../core/matcher';
-import { formatPitch, keyAtPitch } from '../core/pitch';
+import { BETWEEN_KEYS_CENTS, formatPitch, keyAtPitch } from '../core/pitch';
 import type { PitchRange } from '../core/pitch';
-import { applyManualEditToLibrary, parseManualBpmInput, parseManualKeyInput } from '../core/trackEdit';
+import {
+  applyManualEditToLibrary,
+  parseManualBpmInput,
+  parseManualKeyInput,
+  parseManualPositionInput,
+  parseManualRecordInput,
+  parseManualSideInput,
+} from '../core/trackEdit';
+import type { ManualEdit } from '../core/trackEdit';
 import type { Library, Track } from '../core/types';
 import { plural } from './format';
 
@@ -81,17 +89,32 @@ function emptyReason(from: Track, library: Library, matches: Match[], safeOnly: 
   return `${matches.length} ${plural(matches.length, 'track fits', 'tracks fit')} after this one, but none pass the ${active.join(' and ')} filter. Turn it off to see them.`;
 }
 
-/** Quick manual entry for a track's key or BPM: keyboard first, saves on blur or Enter, and never
- * touches the field the DJ did not fill in. */
+/** What a vinyl track carries beyond key and BPM, written out for the line under the title. */
+function vinylSummary(track: Track): string {
+  const parts: string[] = [];
+  if (track.vinyl?.side) parts.push(`side ${track.vinyl.side}`);
+  if (track.vinyl?.position) parts.push(`position ${track.vinyl.position}`);
+  if (track.album && track.vinyl?.releaseId) parts.push(`on ${track.album}`);
+  return parts.join(', ');
+}
+
+/** Quick manual entry for a track's key, BPM, or place on a record: keyboard first, saves on blur
+ * or Enter, and never touches a field the DJ did not fill in. */
 function ManualEntry(props: {
   track: Track;
   notation: KeyNotation;
-  onSave: (edit: { key?: ReturnType<typeof parseManualKeyInput>; bpm?: number }) => void;
+  /** Names of records already in the library, offered as suggestions so two tracks can share one. */
+  records: string[];
+  onSave: (edit: ManualEdit) => void;
 }): JSX.Element {
   const [keyText, setKeyText] = useState('');
   const [bpmText, setBpmText] = useState('');
+  const [sideText, setSideText] = useState('');
+  const [positionText, setPositionText] = useState('');
+  const [recordText, setRecordText] = useState('');
   const [keyError, setKeyError] = useState(false);
   const [bpmError, setBpmError] = useState(false);
+  const [vinylError, setVinylError] = useState('');
 
   const saveKey = (): void => {
     if (keyText.trim() === '') return;
@@ -115,6 +138,39 @@ function ManualEntry(props: {
     props.onSave({ bpm });
     setBpmText('');
   };
+  const saveSide = (): void => {
+    if (sideText.trim() === '') return;
+    const side = parseManualSideInput(sideText);
+    if (side === null) {
+      setVinylError('A side is one or two letters: A, B, or AA on a double.');
+      return;
+    }
+    setVinylError('');
+    props.onSave({ vinyl: { side } });
+    setSideText('');
+  };
+  const savePosition = (): void => {
+    if (positionText.trim() === '') return;
+    const position = parseManualPositionInput(positionText);
+    if (position === null) {
+      setVinylError('A position is the track number on that side, for example 2.');
+      return;
+    }
+    setVinylError('');
+    props.onSave({ vinyl: { position } });
+    setPositionText('');
+  };
+  const saveRecord = (): void => {
+    if (recordText.trim() === '') return;
+    const record = parseManualRecordInput(recordText);
+    if (record === null) {
+      setVinylError('That record name is too long. Keep it under 120 characters.');
+      return;
+    }
+    setVinylError('');
+    props.onSave({ vinyl: { record } });
+    setRecordText('');
+  };
 
   return (
     <form
@@ -123,6 +179,9 @@ function ManualEntry(props: {
         e.preventDefault();
         saveKey();
         saveBpm();
+        saveSide();
+        savePosition();
+        saveRecord();
       }}
     >
       <label class="filter-field">
@@ -155,7 +214,63 @@ function ManualEntry(props: {
           onBlur={saveBpm}
         />
       </label>
+      <label class="filter-field">
+        Side
+        <input
+          type="text"
+          class="num-input"
+          aria-label="Side of the record"
+          placeholder={props.track.vinyl?.side ?? 'e.g. A'}
+          value={sideText}
+          onInput={(e) => {
+            setSideText(e.currentTarget.value);
+            setVinylError('');
+          }}
+          onBlur={saveSide}
+        />
+      </label>
+      <label class="filter-field">
+        Position
+        <input
+          type="text"
+          inputMode="numeric"
+          class="num-input"
+          aria-label="Position on that side"
+          placeholder={props.track.vinyl?.position ?? 'e.g. 2'}
+          value={positionText}
+          onInput={(e) => {
+            setPositionText(e.currentTarget.value);
+            setVinylError('');
+          }}
+          onBlur={savePosition}
+        />
+      </label>
+      <label class="filter-field">
+        Record
+        <input
+          type="text"
+          aria-label="Record this track is on"
+          list="manual-records"
+          placeholder={(props.track.vinyl?.releaseId ? props.track.album : undefined) ?? 'e.g. Blue Lines'}
+          value={recordText}
+          onInput={(e) => {
+            setRecordText(e.currentTarget.value);
+            setVinylError('');
+          }}
+          onBlur={saveRecord}
+        />
+        <datalist id="manual-records">
+          {props.records.map((name) => (
+            <option key={name} value={name} />
+          ))}
+        </datalist>
+      </label>
       <button type="submit">Save</button>
+      {vinylError !== '' && (
+        <p class="muted" role="alert">
+          {vinylError}
+        </p>
+      )}
       {keyError && (
         <p class="muted" role="alert">
           Not a key we recognise. Try 8A, Am or A minor.
@@ -184,6 +299,9 @@ function NoKeyLock(props: {
 }): JSX.Element {
   if (!props.from.key) return <></>;
   const result = keyAtPitch(props.from.key, props.pitchPercent);
+  const between = Math.abs(result.centsOff) > BETWEEN_KEYS_CENTS;
+  const lower = formatKey(transpose(props.from.key, Math.floor(result.semitones)), props.notation);
+  const upper = formatKey(transpose(props.from.key, Math.ceil(result.semitones)), props.notation);
   return (
     <label class="filter-field no-key-lock">
       Pitch
@@ -201,7 +319,9 @@ function NoKeyLock(props: {
         }}
       />
       <span class="muted">
-        At {formatPitch(props.pitchPercent)} this lands in {formatKey(result.key, props.notation)}.
+        {between
+          ? `At ${formatPitch(props.pitchPercent)} this lands between ${lower} and ${upper}: no longer one key, so treat the suggestions below as rough.`
+          : `At ${formatPitch(props.pitchPercent)} this lands in ${formatKey(result.key, props.notation)}.`}
       </span>
     </label>
   );
@@ -222,21 +342,30 @@ export function NextTrackPanel(props: {
   const [noKeyLock, setNoKeyLock] = useState(false);
   const [pitchPercent, setPitchPercent] = useState(0);
 
+  // Switching from a wide fader to a narrow one must not leave a pitch on screen that the fader
+  // cannot reach: the suggestions below would then be based on a shift the DJ cannot make.
+  useEffect(() => {
+    setPitchPercent((p) => Math.max(-pitchRange, Math.min(pitchRange, p)));
+  }, [pitchRange]);
+
   const from = selectedId ? (library.tracks.find((t) => t.id === selectedId) ?? null) : null;
   if (!from) return <TrackPicker library={library} onSelect={props.onSelect} />;
 
-  const saveEdit = (edit: { key?: ReturnType<typeof parseManualKeyInput>; bpm?: number }): void => {
-    props.onLibraryChange(
-      applyManualEditToLibrary(library, from.id, { ...(edit.key ? { key: edit.key } : {}), ...(edit.bpm !== undefined ? { bpm: edit.bpm } : {}) }),
-    );
+  const saveEdit = (edit: ManualEdit): void => {
+    props.onLibraryChange(applyManualEditToLibrary(library, from.id, edit));
   };
+
+  // Every record already named in this library, so a track can be put on one of them by name.
+  const recordNames = [
+    ...new Set(library.tracks.filter((t) => t.vinyl?.releaseId && t.album).map((t) => t.album as string)),
+  ].sort((a, b) => a.localeCompare(b));
 
   if (!from.key) {
     return (
       <section class="next-track">
         <h2>{trackLabel(from)}</h2>
         <p>This track has no key, so there is nothing to match it on. Enter one below, or pick another track.</p>
-        <ManualEntry track={from} notation={notation} onSave={saveEdit} />
+        <ManualEntry track={from} notation={notation} records={recordNames} onSave={saveEdit} />
         <button type="button" onClick={props.onClear}>
           Choose a different track
         </button>
@@ -267,9 +396,11 @@ export function NextTrackPanel(props: {
       <p class="muted">
         {formatKey(from.key, notation)}
         {from.bpm !== undefined ? ` - ${from.bpm} BPM` : ''}
+        {vinylSummary(from) === '' ? '' : ' - '}
+        {vinylSummary(from)}
         {from.flags.includes('manual-entry') ? ' - entered by you' : ''}
       </p>
-      <ManualEntry track={from} notation={notation} onSave={saveEdit} />
+      <ManualEntry track={from} notation={notation} records={recordNames} onSave={saveEdit} />
       <div class="chips" role="group" aria-label="Filters">
         <button type="button" class={safeOnly ? 'chip active' : 'chip'} aria-pressed={safeOnly} onClick={() => setSafeOnly((v) => !v)}>
           Safe only

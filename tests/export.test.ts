@@ -109,6 +109,38 @@ describe('export round trips', () => {
     expect(parsed.tracks[1]).toMatchObject({ artist: 'A B', title: 'Glass Harbour' });
   });
 
+  it('M3U8 keeps one line per location, with a newline in the path or in the fallback name', () => {
+    // A path with a newline in it, and a track with no path at all whose artist and title have one:
+    // both end up on the location line, and both would split the file in two if left alone.
+    const brokenPath: Track = { ...(tracks[0] as Track), source: { format: 'csv', path: 'C:\\Music\\new\nline.mp3' } };
+    const noPath: Track = { ...(tracks[1] as Track), artist: 'Art\r\nist', title: 'T\rx', source: { format: 'csv' } };
+    const m3u8 = exportM3u8([brokenPath, noPath]);
+    expect(m3u8.split('\n')).toHaveLength(1 + 2 * 3 + 1);
+    expect(m3u8).toContain('C:\\Music\\new line.mp3');
+    expect(m3u8).toContain('Art ist - T x.mp3');
+
+    const parsed = importText(m3u8);
+    expect(parsed.tracks).toHaveLength(2);
+    expect(parsed.tracks[0]?.source.path).toBe('C:\\Music\\new line.mp3');
+    expect(parsed.tracks[1]).toMatchObject({ artist: 'Art ist', title: 'T x' });
+  });
+
+  it('M3U8 falls back to a usable name when the path is only whitespace', () => {
+    const blankPath: Track = { ...(tracks[0] as Track), source: { format: 'csv', path: '  \n ' } };
+    const m3u8 = exportM3u8([blankPath]);
+    expect(m3u8.split('\n')).toHaveLength(1 + 3 + 1);
+    expect(m3u8.trimEnd().split('\n').pop()).toBe('Velmora Kast - Glass Harbour.mp3');
+  });
+
+  it('CSV quotes a cell with a lone carriage return, so the row does not split', () => {
+    const track: Track = { ...(tracks[2] as Track), title: 'Before\rAfter' };
+    const csv = exportCsv([track]);
+    expect(csv).toContain('"Before\rAfter"');
+    // Header row, one track row, trailing newline: the CR inside the cell added no row.
+    expect(csv.split('\r\n')).toHaveLength(3);
+    expect(importText(csv).tracks).toHaveLength(1);
+  });
+
   it('CSV round trips a path column and protects a formula-like cell', () => {
     const track: Track = {
       ...(tracks[2] as Track),

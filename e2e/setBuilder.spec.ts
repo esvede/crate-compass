@@ -1,4 +1,7 @@
+import { fileURLToPath } from 'node:url';
 import { expect, test } from '@playwright/test';
+
+const fixture = (name: string): string => fileURLToPath(new URL(`../tests/fixtures/${name}`, import.meta.url));
 
 test.beforeEach(async ({ page }) => {
   await page.goto('/');
@@ -59,7 +62,7 @@ test('the bridge tool searches both ends and either offers a route or says plain
   await page.getByRole('button', { name: 'Find route' }).click();
 
   const routeFound = page.locator('.route-option').first();
-  const noRoute = page.getByText(/No route of \d+ tracks? connects these two/);
+  const noRoute = page.getByText(/No route of \d+ tracks? found between these two/);
   await expect(routeFound.or(noRoute)).toBeVisible();
 
   if (await routeFound.isVisible()) {
@@ -93,4 +96,21 @@ test('health check reports a clean set and export buttons produce a file', async
 
   const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Export CSV' }).click()]);
   expect(download.suggestedFilename()).toMatch(/\.csv$/);
+});
+
+test('a set pointing at tracks from another library is never reported as clean', async ({ page }) => {
+  await page.getByLabel('Add a track').fill('a');
+  await page.locator('.set-builder > .set-search .pick-list button').first().click();
+  await expect(page.locator('.set-row')).toHaveCount(1);
+
+  // Import a different library: the set is still there, but its tracks are not.
+  await page.getByRole('tab', { name: 'Report' }).click();
+  await page.getByRole('button', { name: 'Import another file' }).click();
+  await page.getByLabel('Library file').setInputFiles(fixture('rekordbox.xml'));
+  await expect(page.getByText('Import report: rekordbox XML')).toBeVisible();
+
+  await page.getByRole('tab', { name: 'Set builder' }).click();
+  await expect(page.locator('.set-row-missing')).toHaveCount(1);
+  await expect(page.getByText('No issues found: this set is clean.')).toHaveCount(0);
+  await expect(page.getByText(/Track 1 is not in this library/)).toBeVisible();
 });

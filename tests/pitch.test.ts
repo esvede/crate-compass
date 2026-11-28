@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { formatKey, parseKey } from '../src/core/keys';
-import { compareBpm, formatPitch, keyAtPitch, pitchForSemitones, pitchRangeLabel, semitonesAtPitch } from '../src/core/pitch';
+import { compareBpm, formatPitch, keyAtPitch, pitchForSemitones, PITCH_RANGES, pitchRangeLabel, semitonesAtPitch } from '../src/core/pitch';
 import type { KeyCode } from '../src/core/types';
 
 const aMinor = parseKey('Am') as KeyCode;
@@ -82,5 +82,10 @@ describe('formatting', () => {
     expect(formatPitch(0.01)).toBe('0%');
     expect(pitchRangeLabel(10)).toBe('\u00b110%');
     expect(pitchRangeLabel(100)).toBe('Wide');
+  });
+
+  it('offers the plus or minus 8% fader the plan names, in order', () => {
+    expect([...PITCH_RANGES]).toEqual([6, 8, 10, 16, 100]);
+    expect(pitchRangeLabel(8)).toBe('\u00b18%');
   });
 });

@@ -7,10 +7,11 @@ const HEADERS = ['Title', 'Artist', 'BPM', 'Key', 'Genre', 'Energy', 'Album', 'D
 
 /** A cell starting with "=", "+", "-" or "@" opens as a formula in a spreadsheet, not as text: a
  * leading quote stops that (a spreadsheet drops the quote on display; our own importer undoes it
- * in `unescapeFormulaGuard`). */
+ * in `unescapeFormulaGuard`). A lone carriage return has to be quoted too: the rows themselves are
+ * separated by CRLF, so an unquoted CR inside a cell would start a new row halfway through. */
 function cell(value: string): string {
   const guarded = /^[=+\-@]/.test(value) ? `'${value}` : value;
-  return /[",\n]/.test(guarded) ? `"${guarded.replace(/"/g, '""')}"` : guarded;
+  return /[",\r\n]/.test(guarded) ? `"${guarded.replace(/"/g, '""')}"` : guarded;
 }
 
 function row(track: Track): string {

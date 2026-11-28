@@ -5,7 +5,7 @@ import type { KeyNotation } from '../core/keys';
 import { DEFAULT_PITCH_RANGE, pitchRangeLabel, PITCH_RANGES } from '../core/pitch';
 import type { PitchRange } from '../core/pitch';
 import type { DjSet, Library } from '../core/types';
-import { loadSets, saveSets } from '../storage/db';
+import { loadSets, loadSettings, saveSets, saveSettings } from '../storage/db';
 import { plural } from './format';
 import { KeyWheelView } from './KeyWheelView';
 import { LibraryView } from './LibraryView';
@@ -56,9 +56,31 @@ export function Workspace(props: { library: Library; onReset: () => void; onLibr
     });
   }, []);
 
+  // Key notation and pitch range describe the DJ's own gear and habits, not the library in front
+  // of them, so they are remembered: picking them again after every reload is a chore.
+  useEffect(() => {
+    void loadSettings().then((saved) => {
+      if (!saved) return;
+      if (saved.notation && saved.notation in KEY_NOTATION_LABELS) setNotation(saved.notation as KeyNotation);
+      if (saved.pitchRange && (PITCH_RANGES as readonly number[]).includes(saved.pitchRange)) {
+        setPitchRange(saved.pitchRange as PitchRange);
+      }
+    });
+  }, []);
+
   const updateSet = (next: DjSet): void => {
     setSet(next);
     void saveSets([next]);
+  };
+
+  const updateNotation = (next: KeyNotation): void => {
+    setNotation(next);
+    void saveSettings({ notation: next, pitchRange });
+  };
+
+  const updatePitchRange = (next: PitchRange): void => {
+    setPitchRange(next);
+    void saveSettings({ notation, pitchRange: next });
   };
 
   // Opening the workspace (for example after "Try the demo library") would otherwise leave focus
@@ -125,7 +147,7 @@ export function Workspace(props: { library: Library; onReset: () => void; onLibr
         <label class="muted notation-picker" for="notation">
           Key notation
         </label>
-        <select id="notation" value={notation} onChange={(e) => setNotation(e.currentTarget.value as KeyNotation)}>
+        <select id="notation" value={notation} onChange={(e) => updateNotation(e.currentTarget.value as KeyNotation)}>
           {(Object.keys(KEY_NOTATION_LABELS) as KeyNotation[]).map((n) => (
             <option key={n} value={n}>
               {KEY_NOTATION_LABELS[n]}
@@ -135,7 +157,7 @@ export function Workspace(props: { library: Library; onReset: () => void; onLibr
         <label class="muted pitch-picker" for="pitch-range">
           Pitch range
         </label>
-        <select id="pitch-range" value={pitchRange} onChange={(e) => setPitchRange(Number(e.currentTarget.value) as PitchRange)}>
+        <select id="pitch-range" value={pitchRange} onChange={(e) => updatePitchRange(Number(e.currentTarget.value) as PitchRange)}>
           {PITCH_RANGES.map((r) => (
             <option key={r} value={r}>
               {pitchRangeLabel(r)}
@@ -211,6 +233,7 @@ function Report(props: { library: Library; notation: KeyNotation; formatName: st
         <Stat label="Likely half or double BPM" value={report.likelyHalfBpm.length + report.likelyDoubleBpm.length} warn />
         <Stat label="Duplicates" value={report.duplicates.length} warn />
         <Stat label="Unreadable rows" value={report.unreadableRows.length} warn />
+        <Stat label="Entered by you" value={library.tracks.filter((t) => t.flags.includes('manual-entry')).length} />
       </dl>
 
       {report.unreadableKeys > 0 && (

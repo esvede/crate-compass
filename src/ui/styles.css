@@ -642,14 +642,18 @@ button.grid-row:focus-visible {
 }
 
 @media print {
-  /* display: none (not visibility: hidden) so hidden content leaves no blank space or trailing
-     page; visibility keeps the box and its height, which printed an empty second page. */
-  body * {
+  /* Hide every element that is not the set list, not inside it, and not an ancestor of it.
+     display: none (not visibility: hidden) so hidden content leaves no blank space or trailing
+     page; visibility keeps the box and its height, which printed an empty second page. The
+     :has() exception for the ancestors is what makes it print at all: hiding them too (a plain
+     "body *") collapsed the set list to height 0, and the page came out empty. */
+  body:has(.print-only) *:not(:has(.print-only)):not(.print-only):not(.print-only *) {
     display: none !important;
   }
 
   html,
-  body {
+  body,
+  body:has(.print-only) *:has(.print-only) {
     background: #fff !important;
     color: #000 !important;
   }
@@ -661,11 +665,22 @@ button.grid-row:focus-visible {
     background: #fff !important;
   }
 
+  /* The ancestors are only there to carry the list: no page frame, no leftover spacing. */
+  body:has(.print-only) *:has(.print-only) {
+    display: block !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: 0 !important;
+    max-width: none !important;
+    max-height: none !important;
+    height: auto !important;
+    min-height: 0 !important;
+    overflow: visible !important;
+    position: static !important;
+  }
+
   .print-only {
     display: block !important;
-    position: absolute;
-    top: 0;
-    left: 0;
     width: 100%;
   }
 }

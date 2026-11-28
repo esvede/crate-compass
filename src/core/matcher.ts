@@ -5,11 +5,30 @@ import { compareBpm, DEFAULT_PITCH_RANGE, formatPitch, pitchForSemitones } from 
 import type { BpmMatch } from './pitch';
 import type { KeyCode, Track } from './types';
 
+/**
+ * Normalising an artist and a title is not free (an NFD fold and two passes), and the route search
+ * asks the same question about the same tracks tens of thousands of times. Tracks are replaced, not
+ * mutated, when a DJ edits one, so the answer per object is stable; a WeakMap keeps the cache to
+ * the tracks that are still in use.
+ */
+const normalisedNames = new WeakMap<Track, { artist: string; title: string }>();
+
+function normalisedName(track: Track): { artist: string; title: string } {
+  let cached = normalisedNames.get(track);
+  if (!cached) {
+    cached = { artist: normText(track.artist), title: normText(track.title) };
+    normalisedNames.set(track, cached);
+  }
+  return cached;
+}
+
 /** Same track under a different id: same file path, or same normalised artist and title. */
 export function isSameTrack(a: Track, b: Track): boolean {
   if (a.id === b.id) return true;
   if (a.source.path && b.source.path) return a.source.path === b.source.path;
-  return normText(a.artist) === normText(b.artist) && normText(a.title) === normText(b.title);
+  const left = normalisedName(a);
+  const right = normalisedName(b);
+  return left.artist === right.artist && left.title === right.title;
 }
 
 export type KeyRelationType =

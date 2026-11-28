@@ -161,7 +161,10 @@ function BridgeTool(props: {
       </div>
       {sameTrack && <p class="muted">Start and end are the same track. Pick two different tracks to bridge between.</p>}
       {!sameTrack && routes !== null && routes.length === 0 && (
-        <p class="muted">No route of {length} {plural(length, 'track')} connects these two, even through other tracks in the library. Try a different length.</p>
+        <p class="muted">
+          No route of {length} {plural(length, 'track')} found between these two. The search is thorough but not
+          exhaustive on a big library, so a route may still exist: try a different length.
+        </p>
       )}
       {!sameTrack && routes !== null && routes.length > 0 && (
         <ul class="route-list">

@@ -74,3 +74,75 @@ test('the set builder shows a gentle note to flip the record or change it, never
   await page.locator('.set-builder .pick-list button', { hasText: 'Salt Compass' }).click();
   await expect(page.getByText('Change record.')).toBeVisible();
 });
+
+test('the pitch range and the key notation survive a reload', async ({ page }) => {
+  await page.getByLabel('Pitch range').selectOption('8');
+  await page.getByLabel('Key notation').selectOption('open-key');
+
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'Demo library' })).toBeVisible();
+  await expect(page.getByLabel('Pitch range')).toHaveValue('8');
+  await expect(page.getByLabel('Key notation')).toHaveValue('open-key');
+});
+
+test('a narrower fader clamps a pitch that was set on a wider one', async ({ page }) => {
+  await page.getByLabel('Pitch range').selectOption('100');
+  await page.getByRole('tab', { name: 'Next track' }).click();
+  await page.getByLabel('Find a track').fill('a');
+  await page.locator('.pick-list button').first().click();
+  await page.getByRole('button', { name: 'No key lock' }).click();
+
+  const pitch = page.getByLabel('Pitch change, without key lock');
+  await pitch.fill('16');
+  await expect(pitch).toHaveValue('16');
+
+  await page.getByLabel('Pitch range').selectOption('6');
+  await expect(pitch).toHaveValue('6');
+});
+
+test('no key lock names both keys when the pitch lands between them', async ({ page }) => {
+  await page.getByLabel('Pitch range').selectOption('100');
+  await page.getByRole('tab', { name: 'Next track' }).click();
+  await page.getByLabel('Find a track').fill('a');
+  await page.locator('.pick-list button').first().click();
+  await page.getByRole('button', { name: 'No key lock' }).click();
+
+  // Half a semitone up: calling that one key would be a lie.
+  await page.getByLabel('Pitch change, without key lock').fill('3');
+  await expect(page.getByText(/At \+3% this lands between .+ and .+:/)).toBeVisible();
+});
+
+test('quick entry puts a track on a record, with a side and a position', async ({ page }) => {
+  await page.getByRole('tab', { name: 'Next track' }).click();
+  await page.getByLabel('Find a track').fill('Glass');
+  const picked = page.locator('.pick-list button').first();
+  const label = ((await picked.textContent()) ?? '').trim();
+  const title = label.split(': ').pop() as string;
+  await picked.click();
+
+  // Keyboard only: type, tab on to the next field, and the entry saves itself.
+  await page.getByLabel('Side of the record').fill('C');
+  await page.getByLabel('Side of the record').press('Tab');
+  await page.getByLabel('Position on that side').fill('2');
+  await page.getByLabel('Position on that side').press('Tab');
+  await page.getByLabel('Record this track is on').fill('Crate Compass Test Pressing');
+  await page.getByLabel('Record this track is on').press('Tab');
+
+  await expect(page.getByText(/side C, position 2, on Crate Compass Test Pressing/)).toBeVisible();
+
+  await page.getByRole('tab', { name: 'Records' }).click();
+  const group = page.locator('.record-group', { hasText: 'Crate Compass Test Pressing' });
+  await expect(group).toBeVisible();
+  await expect(group.locator('tbody tr')).toContainText([title]);
+});
+
+test('a side that is not a side is refused, and nothing is saved', async ({ page }) => {
+  await page.getByRole('tab', { name: 'Next track' }).click();
+  await page.getByLabel('Find a track').fill('a');
+  await page.locator('.pick-list button').first().click();
+
+  await page.getByLabel('Side of the record').fill('A1');
+  await page.getByLabel('Side of the record').press('Tab');
+  await expect(page.getByText('A side is one or two letters: A, B, or AA on a double.')).toBeVisible();
+  await expect(page.locator('.next-track p.muted').first()).not.toContainText('side');
+});

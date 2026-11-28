@@ -1,7 +1,7 @@
 import type { Track } from '../core/types';
 
 function slug(text: string): string {
-  const cleaned = text.replace(/[\\/:*?"<>|]/g, '').trim();
+  const cleaned = oneLine(text).replace(/[\\/:*?"<>|]/g, '').trim();
   return cleaned === '' ? 'Untitled' : cleaned;
 }
 
@@ -31,7 +31,10 @@ export function exportM3u8(tracks: readonly Track[]): string {
     const duration = track.durationSec ?? -1;
     lines.push(`#EXTINF:${duration},${oneLine(track.title)}`);
     lines.push(`#EXTART:${oneLine(track.artist)}`);
-    lines.push(track.source.path ?? fallbackPath(track));
+    // The location is a line of its own: a stray newline in a path (or in the artist and title the
+    // fallback is built from) would split one entry into two and break every entry after it.
+    const path = oneLine(track.source.path ?? '');
+    lines.push(path === '' ? fallbackPath(track) : path);
   }
   lines.push('');
   return lines.join('\n');

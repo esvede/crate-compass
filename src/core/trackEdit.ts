@@ -1,4 +1,5 @@
 import { parseKey } from './keys';
+import { normText } from './normalize';
 import type { ImportReport, KeyCode, Library, Track } from './types';
 
 /** Same notations the importers read (8A, Am, A minor, and so on). Null: not a key. */
@@ -6,22 +7,58 @@ export function parseManualKeyInput(text: string): KeyCode | null {
   return parseKey(text);
 }
 
-/** A plausible track tempo. Null: not a number, or out of range. */
+/**
+ * A plausible track tempo. Null: not a number, or out of range. Plain decimals only: `Number()`
+ * happily reads "0x80" as 128 and "1e2" as 100, and a DJ who types either of those did not mean a
+ * tempo.
+ */
 export function parseManualBpmInput(text: string): number | null {
   const cleaned = text.trim().replace(',', '.');
-  if (cleaned === '') return null;
+  if (!/^\d+(\.\d+)?$/.test(cleaned)) return null;
   const n = Number(cleaned);
   return Number.isFinite(n) && n >= 20 && n <= 400 ? Math.round(n * 100) / 100 : null;
+}
+
+/** The side of a record: one or two letters (A, B, or AA and BB on a double). Null: not a side. */
+export function parseManualSideInput(text: string): string | null {
+  const cleaned = text.trim().toUpperCase();
+  return /^[A-Z]{1,2}$/.test(cleaned) ? cleaned : null;
+}
+
+/** The position of a track on its side: a plain track number. Null: not a position. */
+export function parseManualPositionInput(text: string): string | null {
+  const cleaned = text.trim();
+  return /^\d{1,2}$/.test(cleaned) ? String(Number(cleaned)) : null;
+}
+
+/** The name of the record a track sits on. Null: nothing usable typed. */
+export function parseManualRecordInput(text: string): string | null {
+  const cleaned = text.trim().replace(/\s+/g, ' ');
+  return cleaned === '' || cleaned.length > 120 ? null : cleaned;
+}
+
+/** A stable id for a record entered by hand, so two tracks typed under the same name group together. */
+export function manualReleaseId(name: string): string {
+  return `manual:${normText(name)}`;
+}
+
+export interface VinylEdit {
+  side?: string;
+  position?: string;
+  /** The record this track sits on, as the DJ names it. Also becomes the album of the track. */
+  record?: string;
 }
 
 export interface ManualEdit {
   key?: KeyCode;
   bpm?: number;
+  vinyl?: VinylEdit;
 }
 
 /**
- * Apply a DJ's own key or BPM correction. The value is now trusted, so the flags that said it was
- * missing or guessed fall away, and the track is marked as entered by the DJ instead.
+ * Apply a DJ's own correction: key, BPM, or where the track sits on a record. The value is now
+ * trusted, so the flags that said it was missing or guessed fall away, and the track is marked as
+ * entered by the DJ instead.
  */
 export function applyManualEdit(track: Track, edit: ManualEdit): Track {
   let flags = track.flags;
@@ -33,6 +70,17 @@ export function applyManualEdit(track: Track, edit: ManualEdit): Track {
   if (edit.bpm !== undefined) {
     next.bpm = edit.bpm;
     flags = flags.filter((f) => f !== 'missing-bpm' && f !== 'bpm-maybe-half' && f !== 'bpm-maybe-double');
+  }
+  if (edit.vinyl) {
+    const { side, position, record } = edit.vinyl;
+    next.vinyl = {
+      ...track.vinyl,
+      ...(side !== undefined ? { side } : {}),
+      ...(position !== undefined ? { position } : {}),
+      ...(record !== undefined ? { releaseId: manualReleaseId(record) } : {}),
+    };
+    // A record needs a name to show under, and for a vinyl track that name is the album.
+    if (record !== undefined) next.album = record;
   }
   if (!flags.includes('manual-entry')) flags = [...flags, 'manual-entry'];
   next.flags = flags;

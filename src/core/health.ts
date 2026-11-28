@@ -3,7 +3,15 @@ import type { MatchOptions } from './matcher';
 import { normText } from './normalize';
 import type { SetItem, Track } from './types';
 
-export type HealthIssueType = 'clash-pair' | 'clash' | 'key-unknown' | 'bpm-jump' | 'energy-dip' | 'repeat-artist' | 'duplicate';
+export type HealthIssueType =
+  | 'missing-track'
+  | 'clash-pair'
+  | 'clash'
+  | 'key-unknown'
+  | 'bpm-jump'
+  | 'energy-dip'
+  | 'repeat-artist'
+  | 'duplicate';
 
 export interface HealthIssue {
   type: HealthIssueType;
@@ -34,6 +42,17 @@ export function checkSetHealth(
   const tracks = resolveTracks(items, tracksById);
   const issues: HealthIssue[] = [];
   const clashes: boolean[] = [];
+
+  // A set that points at tracks this library does not have is not a clean set: nothing around that
+  // gap can be judged, and saying "no issues found" over it would be a lie.
+  for (let i = 0; i < tracks.length; i++) {
+    if (tracks[i]) continue;
+    issues.push({
+      type: 'missing-track',
+      positions: [i],
+      message: `Track ${i + 1} is not in this library: its fit cannot be checked. Remove or replace it.`,
+    });
+  }
 
   for (let i = 0; i < tracks.length - 1; i++) {
     const from = tracks[i];

@@ -15,9 +15,10 @@ and BPM entry, pitch-fader range, no key lock, the records view) are done. See [
 - A set builder: order tracks by mouse or keyboard, see the fit and the energy curve as you go.
 - Bridge from A to B: a graph search for a route between two tracks, with alternatives.
 - A set health check, and export to rekordbox XML, M3U8, CSV or a printable set list.
-- For vinyl: side, position, RPM and record fields; quick manual key and BPM entry; a pitch-fader range setting; a "no
-  key lock" mode that shows the key a record lands in at a chosen pitch; a records view grouped by the record a track
-  is on, and gentle set builder notes to flip a record or change it.
+- For vinyl: side, position, RPM and record fields; quick entry for key, BPM, side, position and which record a track
+  sits on, keyboard first; a pitch-fader range setting (6%, 8%, 10%, 16% or wide) that is remembered; a "no key lock"
+  mode that shows the key a record lands in at a chosen pitch, or the two keys it lands between; a records view
+  grouped by the record a track is on, and gentle set builder notes to flip a record or change it.
 
 ## What it looks like
 

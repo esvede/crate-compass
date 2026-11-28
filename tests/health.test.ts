@@ -71,6 +71,14 @@ describe('checkSetHealth', () => {
     expect(checkSetHealth(items, byIdOf(tracks)).find((i) => i.type === 'duplicate')).toMatchObject({ positions: [0, 2] });
   });
 
+  it('never calls a set clean while a track is missing from the library', () => {
+    const tracks = [track('a', 'A', '8A', 128, 5), track('b', 'B', '9A', 128, 6)];
+    const items = [{ trackId: 'a' }, { trackId: 'gone' }, { trackId: 'b' }];
+    const issues = checkSetHealth(items, byIdOf(tracks));
+    expect(issues.find((i) => i.type === 'missing-track')).toMatchObject({ positions: [1] });
+    expect(issues[0]?.message).toContain('Track 2');
+  });
+
   it('reports a clean set with no issues', () => {
     const tracks = [track('a', 'A', '8A', 128, 5), track('b', 'B', '9A', 128, 6)];
     expect(checkSetHealth(tracks.map((t) => ({ trackId: t.id })), byIdOf(tracks))).toEqual([]);

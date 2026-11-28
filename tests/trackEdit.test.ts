@@ -1,6 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { formatKey } from '../src/core/keys';
-import { applyManualEdit, applyManualEditToLibrary, parseManualBpmInput, parseManualKeyInput } from '../src/core/trackEdit';
+import {
+  applyManualEdit,
+  applyManualEditToLibrary,
+  parseManualBpmInput,
+  parseManualKeyInput,
+  parseManualPositionInput,
+  parseManualRecordInput,
+  parseManualSideInput,
+} from '../src/core/trackEdit';
+import { groupByRelease, releaseKey } from '../src/core/vinyl';
 import type { ImportReport, Library, Track } from '../src/core/types';
 
 describe('parseManualKeyInput', () => {
@@ -29,6 +38,51 @@ describe('parseManualBpmInput', () => {
     expect(parseManualBpmInput('10')).toBeNull();
     expect(parseManualBpmInput('500')).toBeNull();
     expect(parseManualBpmInput('abc')).toBeNull();
+  });
+
+  it('rejects hex and exponent notation, which Number() would happily accept', () => {
+    // Number('0x80') is 128 and Number('1e2') is 100: neither is a tempo anyone typed on purpose.
+    expect(parseManualBpmInput('0x80')).toBeNull();
+    expect(parseManualBpmInput('1e2')).toBeNull();
+    expect(parseManualBpmInput('1.28e2')).toBeNull();
+    expect(parseManualBpmInput('0b10000000')).toBeNull();
+    expect(parseManualBpmInput('Infinity')).toBeNull();
+    expect(parseManualBpmInput('-128')).toBeNull();
+  });
+});
+
+describe('vinyl entry', () => {
+  it('reads a side, a position and a record name, and refuses the rest', () => {
+    expect(parseManualSideInput(' a ')).toBe('A');
+    expect(parseManualSideInput('AA')).toBe('AA');
+    expect(parseManualSideInput('A1')).toBeNull();
+    expect(parseManualSideInput('')).toBeNull();
+
+    expect(parseManualPositionInput(' 2 ')).toBe('2');
+    expect(parseManualPositionInput('02')).toBe('2');
+    expect(parseManualPositionInput('A2')).toBeNull();
+
+    expect(parseManualRecordInput('  Blue   Lines ')).toBe('Blue Lines');
+    expect(parseManualRecordInput('')).toBeNull();
+    expect(parseManualRecordInput('x'.repeat(121))).toBeNull();
+  });
+
+  it('puts a track on a record, and two tracks typed under the same name land on the same one', () => {
+    const a = applyManualEdit(track({ id: 'a' }), { vinyl: { side: 'A', position: '1', record: 'Blue Lines' } });
+    const b = applyManualEdit(track({ id: 'b' }), { vinyl: { side: 'B', position: '2', record: 'blue lines' } });
+    expect(a.vinyl).toMatchObject({ side: 'A', position: '1' });
+    expect(a.album).toBe('Blue Lines');
+    expect(a.flags).toContain('manual-entry');
+    expect(releaseKey(a)).toBe(releaseKey(b));
+
+    const grouped = groupByRelease([a, b]);
+    expect(grouped).toHaveLength(1);
+    expect(grouped[0]?.tracks.map((t) => t.id)).toEqual(['a', 'b']);
+  });
+
+  it('keeps the vinyl fields already there when only one of them is entered', () => {
+    const t = applyManualEdit(track({ vinyl: { side: 'A', rpm: 45 } }), { vinyl: { position: '3' } });
+    expect(t.vinyl).toMatchObject({ side: 'A', rpm: 45, position: '3' });
   });
 });
 
