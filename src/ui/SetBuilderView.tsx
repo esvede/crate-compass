@@ -4,6 +4,7 @@ import { formatKey } from '../core/keys';
 import type { KeyNotation } from '../core/keys';
 import { checkSetHealth } from '../core/health';
 import type { HealthIssue } from '../core/health';
+import { isSameTrack } from '../core/matcher';
 import { findRoutes } from '../core/route';
 import type { Route } from '../core/route';
 import { addTrack, energyCurve, moveItem, removeAt, setTransitions } from '../core/sets';
@@ -113,6 +114,8 @@ function EnergyCurve(props: { points: EnergyPoint[] }): JSX.Element | null {
   );
 }
 
+const MAX_BRIDGE_LENGTH = 12;
+
 function BridgeTool(props: {
   library: Library;
   notation: KeyNotation;
@@ -123,14 +126,16 @@ function BridgeTool(props: {
   const [length, setLength] = useState(4);
   const [routes, setRoutes] = useState<Route[] | null>(null);
 
+  const sameTrack = !!start && !!end && isSameTrack(start, end);
+
   const search = (): void => {
-    if (!start || !end) return;
+    if (!start || !end || sameTrack) return;
     setRoutes(findRoutes(start, end, length, props.library.tracks, { notation: props.notation }));
   };
 
   return (
     <div class="bridge-tool">
-      <p class="muted">Pick a start and an end track and how many tracks total: this finds the smoothest way between them.</p>
+      <p class="muted">Pick a start and an end track and how many tracks total: this finds a smooth way between them.</p>
       <div class="bridge-pickers">
         <TrackSearch label="Start track" library={props.library} picked={start} onPick={(id) => setStart(props.library.tracks.find((t) => t.id === id) ?? null)} />
         <TrackSearch label="End track" library={props.library} picked={end} onPick={(id) => setEnd(props.library.tracks.find((t) => t.id === id) ?? null)} />
@@ -139,21 +144,23 @@ function BridgeTool(props: {
           <input
             type="number"
             min={2}
-            max={12}
+            max={MAX_BRIDGE_LENGTH}
             class="num-input"
             aria-label="Number of tracks in the bridge"
             value={length}
-            onInput={(e) => setLength(Math.max(2, Math.min(12, Number(e.currentTarget.value) || 2)))}
+            onInput={(e) => setLength(Math.max(2, Math.min(MAX_BRIDGE_LENGTH, Number(e.currentTarget.value) || 2)))}
           />
+          <span class="muted">Maximum {MAX_BRIDGE_LENGTH} tracks.</span>
         </label>
-        <button type="button" class="primary" disabled={!start || !end} onClick={search}>
+        <button type="button" class="primary" disabled={!start || !end || sameTrack} onClick={search}>
           Find route
         </button>
       </div>
-      {routes !== null && routes.length === 0 && (
+      {sameTrack && <p class="muted">Start and end are the same track. Pick two different tracks to bridge between.</p>}
+      {!sameTrack && routes !== null && routes.length === 0 && (
         <p class="muted">No route of {length} {plural(length, 'track')} connects these two, even through other tracks in the library. Try a different length.</p>
       )}
-      {routes !== null && routes.length > 0 && (
+      {!sameTrack && routes !== null && routes.length > 0 && (
         <ul class="route-list">
           {routes.map((route, i) => (
             <li key={i} class="route-option">
@@ -176,7 +183,7 @@ function HealthPanel(props: { issues: HealthIssue[] }): JSX.Element {
   return (
     <ul class="match-list">
       {props.issues.map((issue, i) => (
-        <li key={i} class="match-row">
+        <li key={i} class={issue.type === 'key-unknown' ? 'match-row muted' : 'match-row warn'}>
           {issue.message}
         </li>
       ))}
@@ -189,6 +196,7 @@ export function SetBuilderView(props: { library: Library; notation: KeyNotation;
   const tracksById = useMemo(() => new Map(library.tracks.map((t) => [t.id, t])), [library]);
   const items = set.items;
   const tracks = useMemo(() => items.map((i) => tracksById.get(i.trackId)).filter((t): t is Track => t !== undefined), [items, tracksById]);
+  const missingCount = useMemo(() => items.filter((i) => !tracksById.has(i.trackId)).length, [items, tracksById]);
   const transitions = useMemo(() => setTransitions(items, tracksById, { notation }), [items, tracksById, notation]);
   const curve = useMemo(() => energyCurve(items, tracksById), [items, tracksById]);
   const health = useMemo(() => checkSetHealth(items, tracksById, { notation }), [items, tracksById, notation]);
@@ -242,21 +250,51 @@ export function SetBuilderView(props: { library: Library; notation: KeyNotation;
         <p class="muted">Add tracks above to start building a set.</p>
       ) : (
         <>
+          {missingCount > 0 && (
+            <p class="muted" role="status">
+              {missingCount} {plural(missingCount, 'track')} from this set {plural(missingCount, 'was', 'were')} not found in the
+              current library, likely from a different import. Remove or replace {plural(missingCount, 'it', 'them')} below.
+            </p>
+          )}
           <EnergyCurve points={curve} />
           <ol class="set-list">
             {items.map((item, i) => {
               const t = tracksById.get(item.trackId);
-              if (!t) return null;
               const transition = transitions[i];
+              const rowProps = {
+                tabindex: 0,
+                ref: (el: HTMLElement | null) => {
+                  if (el) rowRefs.current.set(i, el);
+                  else rowRefs.current.delete(i);
+                },
+                onKeyDown: (e: KeyboardEvent) => handleRowKeyDown(e, i),
+              };
+              if (!t) {
+                return (
+                  <li key={`${item.trackId}-${i}`}>
+                    <div class="set-row set-row-missing" {...rowProps}>
+                      <span class="set-row-index">{i + 1}</span>
+                      <span class="set-row-title muted">Track not found in this library</span>
+                      <span class="set-row-actions">
+                        <button type="button" class="link" disabled={i === 0} onClick={() => move(i, i - 1)}>
+                          Move up
+                        </button>
+                        <button type="button" class="link" disabled={i === items.length - 1} onClick={() => move(i, i + 1)}>
+                          Move down
+                        </button>
+                        <button type="button" class="link" onClick={() => update((s) => removeAt(s, i))}>
+                          Remove
+                        </button>
+                      </span>
+                    </div>
+                  </li>
+                );
+              }
               return (
                 <li key={`${item.trackId}-${i}`}>
                   <div
                     class="set-row"
-                    tabindex={0}
-                    ref={(el: HTMLElement | null) => {
-                      if (el) rowRefs.current.set(i, el);
-                      else rowRefs.current.delete(i);
-                    }}
+                    {...rowProps}
                     draggable
                     onDragStart={() => {
                       draggedIndex.current = i;
@@ -268,7 +306,6 @@ export function SetBuilderView(props: { library: Library; notation: KeyNotation;
                       draggedIndex.current = null;
                       if (from !== null && from !== i) move(from, i);
                     }}
-                    onKeyDown={(e) => handleRowKeyDown(e, i)}
                   >
                     <span class="set-row-index">{i + 1}</span>
                     <span class="set-row-title">{trackLabel(t)}</span>
@@ -287,23 +324,39 @@ export function SetBuilderView(props: { library: Library; notation: KeyNotation;
                   </div>
                   {transition && (
                     <p class="set-transition muted">
-                      {transition.match
-                        ? `${Math.round(transition.match.score * 100)}%: ${transition.match.reasons.join(', ')}`
-                        : 'No direct fit: key or tempo clash.'}
+                      {!transition.to
+                        ? 'Next track is missing from this library: fit unknown.'
+                        : transition.match
+                          ? `${Math.round(transition.match.score * 100)}%: ${transition.match.reasons.join(', ')}`
+                          : 'No direct fit: key or tempo clash.'}
                     </p>
                   )}
                 </li>
               );
             })}
           </ol>
-          <button type="button" class="link" onClick={() => update((s) => ({ ...s, items: [] }))}>
+          <button
+            type="button"
+            class="link"
+            onClick={() => {
+              if (!window.confirm('Clear this set? This cannot be undone.')) return;
+              update((s) => ({ ...s, items: [] }));
+            }}
+          >
             Clear set
           </button>
         </>
       )}
 
       <h3>Bridge from A to B</h3>
-      <BridgeTool library={library} notation={notation} onUseRoute={(ids) => update((s) => ({ ...s, items: ids.map((id) => ({ trackId: id })) }))} />
+      <BridgeTool
+        library={library}
+        notation={notation}
+        onUseRoute={(ids) => {
+          if (items.length > 0 && !window.confirm('Replace the current set with this route? This cannot be undone.')) return;
+          update((s) => ({ ...s, items: ids.map((id) => ({ trackId: id })) }));
+        }}
+      />
 
       <h3>Health check</h3>
       <HealthPanel issues={health} />

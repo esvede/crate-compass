@@ -15,15 +15,25 @@ function isSystemTrack(a: Record<string, string>): boolean {
   return false;
 }
 
+/** A Windows path keeps a leading slash before the drive letter while it is part of the URL (see
+ * `trackLocation` in `src/export/rekordbox.ts`); once stripped back to a plain path that slash does
+ * not belong, and the forward slashes read wrong next to a drive letter, so both come back. */
+function windowsPath(path: string): string | undefined {
+  const m = /^\/([a-zA-Z]:\/.*)$/.exec(path);
+  return m ? (m[1] as string).replace(/\//g, '\\') : undefined;
+}
+
 function locationToPath(location: string | undefined): string | undefined {
   const text = clean(location);
   if (text === '') return undefined;
   const path = text.replace(/^file:\/\/localhost/, '').replace(/^file:\/\//, '');
+  let decoded = path;
   try {
-    return decodeURIComponent(path);
+    decoded = decodeURIComponent(path);
   } catch {
-    return path;
+    // leave it percent-encoded rather than fail the whole import over one path
   }
+  return windowsPath(decoded) ?? decoded;
 }
 
 /** Collection XML: File > Export Collection in xml format. */

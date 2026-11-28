@@ -3,10 +3,14 @@ import type { Track } from '../core/types';
 
 /** Header names chosen to match `SYNONYMS` in `src/import/csv.ts` exactly, so a re-import maps
  * every column back by its exact name instead of guessing from content. */
-const HEADERS = ['Title', 'Artist', 'BPM', 'Key', 'Genre', 'Energy', 'Album', 'Duration', 'Rating', 'Label', 'Year'];
+const HEADERS = ['Title', 'Artist', 'BPM', 'Key', 'Genre', 'Energy', 'Album', 'Duration', 'Rating', 'Label', 'Year', 'Path'];
 
+/** A cell starting with "=", "+", "-" or "@" opens as a formula in a spreadsheet, not as text: a
+ * leading quote stops that (a spreadsheet drops the quote on display; our own importer undoes it
+ * in `unescapeFormulaGuard`). */
 function cell(value: string): string {
-  return /[",\n]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value;
+  const guarded = /^[=+\-@]/.test(value) ? `'${value}` : value;
+  return /[",\n]/.test(guarded) ? `"${guarded.replace(/"/g, '""')}"` : guarded;
 }
 
 function row(track: Track): string {
@@ -22,6 +26,7 @@ function row(track: Track): string {
     track.rating !== undefined ? String(track.rating) : '',
     track.label ?? '',
     track.year !== undefined ? String(track.year) : '',
+    track.source.path ?? '',
   ];
   return values.map(cell).join(',');
 }

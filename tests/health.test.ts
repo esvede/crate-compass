@@ -23,10 +23,21 @@ describe('checkSetHealth', () => {
     expect(issues.find((i) => i.type === 'clash-pair')).toMatchObject({ positions: [0, 1, 2] });
   });
 
-  it('does not flag a single clash with a good transition on either side', () => {
+  it('does not flag a single clash as a pair, but does not call the set clean either', () => {
     const tracks = [track('a', 'A', '8A', 128), track('b', 'B', '9A', 128), track('c', 'C', '2A', 128), track('d', 'D', '3A', 128)];
     const items = tracks.map((t) => ({ trackId: t.id }));
-    expect(checkSetHealth(items, byIdOf(tracks)).filter((i) => i.type === 'clash-pair')).toEqual([]);
+    const issues = checkSetHealth(items, byIdOf(tracks));
+    expect(issues.filter((i) => i.type === 'clash-pair')).toEqual([]);
+    expect(issues.find((i) => i.type === 'clash')).toMatchObject({ positions: [1, 2] });
+  });
+
+  it('does not treat a missing key as a clash: three keyless tracks are not "two clashing transitions"', () => {
+    const tracks = [track('a', 'A', null, 128), track('b', 'B', null, 128), track('c', 'C', null, 128)];
+    const items = tracks.map((t) => ({ trackId: t.id }));
+    const issues = checkSetHealth(items, byIdOf(tracks));
+    expect(issues.filter((i) => i.type === 'clash-pair' || i.type === 'clash')).toEqual([]);
+    expect(issues.every((i) => i.type === 'key-unknown')).toBe(true);
+    expect(issues).toHaveLength(2);
   });
 
   it('flags a tempo jump beyond the pitch range', () => {

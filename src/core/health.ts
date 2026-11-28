@@ -3,7 +3,7 @@ import type { MatchOptions } from './matcher';
 import { normText } from './normalize';
 import type { SetItem, Track } from './types';
 
-export type HealthIssueType = 'clash-pair' | 'bpm-jump' | 'energy-dip' | 'repeat-artist' | 'duplicate';
+export type HealthIssueType = 'clash-pair' | 'clash' | 'key-unknown' | 'bpm-jump' | 'energy-dip' | 'repeat-artist' | 'duplicate';
 
 export interface HealthIssue {
   type: HealthIssueType;
@@ -20,9 +20,11 @@ function resolveTracks(items: readonly SetItem[], tracksById: ReadonlyMap<string
 }
 
 /**
- * What a DJ would want flagged before playing a set: two clashing transitions back to back, a
- * tempo jump beyond the pitch range, a sharp energy drop, the same artist twice running, and any
- * track that is in the set more than once.
+ * What a DJ would want flagged before playing a set: any transition that does not fit, two
+ * clashing transitions back to back, a tempo jump beyond the pitch range, a sharp energy drop, the
+ * same artist twice running, and any track that is in the set more than once. A track without a key
+ * is common in a vinyl library and is never a clash by itself: that transition is reported calmly
+ * as "key unknown" instead, and does not count towards two clashes in a row.
  */
 export function checkSetHealth(
   items: readonly SetItem[],
@@ -40,8 +42,16 @@ export function checkSetHealth(
       clashes.push(false);
       continue;
     }
+    if (!from.key || !to.key) {
+      clashes.push(false);
+      issues.push({ type: 'key-unknown', positions: [i, i + 1], message: `${from.title} to ${to.title}: key unknown.` });
+      continue;
+    }
     const match = matchTracks(from, to, options);
     clashes.push(match === null);
+    if (match === null) {
+      issues.push({ type: 'clash', positions: [i, i + 1], message: `${from.title} to ${to.title}: no direct fit, key or tempo clash.` });
+    }
     if (match?.bpm && !match.bpm.compatible) {
       issues.push({ type: 'bpm-jump', positions: [i, i + 1], message: `${from.title} to ${to.title}: tempo jump beyond the pitch range.` });
     }

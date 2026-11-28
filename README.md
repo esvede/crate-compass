@@ -8,11 +8,11 @@ next track panel, key wheel) and phase 3 (set builder, bridge from A to B, set h
 [PLAN.md](PLAN.md) for what is coming.
 
 - Imports rekordbox XML, Traktor NML, VirtualDJ XML, CSV, M3U and Discogs collection CSV.
-- A virtualised library view with search and filters, fast at any library size.
+- A virtualised library view with search and filters, built to stay smooth at 10,000 tracks.
 - Next-track suggestions with the reason for each one.
 - A key wheel that stays clean on large libraries.
 - A set builder: order tracks by mouse or keyboard, see the fit and the energy curve as you go.
-- Bridge from A to B: the smoothest route between two tracks, with alternatives.
+- Bridge from A to B: a graph search for a route between two tracks, with alternatives.
 - A set health check, and export to rekordbox XML, M3U8, CSV or a printable set list.
 
 ## Development

@@ -44,6 +44,29 @@ function bpmSuspects(tracks: Track[]): Map<string, 'bpm-maybe-half' | 'bpm-maybe
   return out;
 }
 
+/**
+ * A stable id: the file path when the track has one (two imports of the same file agree), else the
+ * normalised artist, title and duration (two imports of the same CSV or playlist still agree, even
+ * though row order or blank columns can shift). Never positional: a positional id would let a saved
+ * set silently point at a different track after a different library is imported.
+ */
+function baseId(draft: Pick<Track, 'artist' | 'title' | 'durationSec' | 'source'>): string {
+  if (draft.source.path) return `path:${draft.source.path}`;
+  const duration = draft.durationSec !== undefined ? String(draft.durationSec) : '';
+  return `meta:${norm(draft.artist)}|${norm(draft.title)}|${duration}`;
+}
+
+/** Make every id unique even when two tracks genuinely share path or metadata (a real duplicate). */
+function assignIds(drafts: readonly Pick<Track, 'artist' | 'title' | 'durationSec' | 'source'>[]): string[] {
+  const seen = new Map<string, number>();
+  return drafts.map((draft) => {
+    const base = baseId(draft);
+    const count = (seen.get(base) ?? 0) + 1;
+    seen.set(base, count);
+    return count === 1 ? base : `${base}#${count}`;
+  });
+}
+
 function duplicateGroups(tracks: Track[]): string[][] {
   const groups = new Map<string, string[]>();
   for (const t of tracks) {
@@ -66,6 +89,7 @@ export interface LibraryOptions {
 export function buildLibrary(parsed: ParsedImport, options: LibraryOptions): Library {
   let unreadableKeys = 0;
   let ambiguousKeys = 0;
+  const ids = assignIds(parsed.tracks);
   const tracks: Track[] = parsed.tracks.map((draft, index) => {
     const { unreadableKey, ambiguousKey, ...rest } = draft;
     const flags: TrackFlag[] = [];
@@ -79,7 +103,7 @@ export function buildLibrary(parsed: ParsedImport, options: LibraryOptions): Lib
       ambiguousKeys++;
     }
     if (rest.bpm === undefined) flags.push('missing-bpm');
-    return { ...rest, id: `t${index + 1}`, flags };
+    return { ...rest, id: ids[index] as string, flags };
   });
 
   const suspects = bpmSuspects(tracks);

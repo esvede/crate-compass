@@ -23,10 +23,11 @@ describe('setTransitions', () => {
     expect(transitions[1]?.match).toBeNull();
   });
 
-  it('skips a set item whose track id is no longer in the library', () => {
+  it('keeps a missing set item at its own position instead of shifting the transitions after it', () => {
     const transitions = setTransitions([{ trackId: 'a' }, { trackId: 'missing' }, { trackId: 'b' }], byId);
-    expect(transitions).toHaveLength(1);
-    expect(transitions[0]).toMatchObject({ from: library[0], to: library[1] });
+    expect(transitions).toHaveLength(2);
+    expect(transitions[0]).toMatchObject({ index: 0, from: library[0], to: null, match: null });
+    expect(transitions[1]).toMatchObject({ index: 1, from: null, to: library[1], match: null });
   });
 });
 

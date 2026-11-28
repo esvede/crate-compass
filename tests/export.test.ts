@@ -87,4 +87,38 @@ describe('export round trips', () => {
     const xml = exportRekordboxXml('S', [tracks[0] as Track]);
     expect(xml).toContain(`Tonality="${formatKey((tracks[0] as Track).key as KeyCode)}"`);
   });
+
+  it('rekordbox XML round trips a Windows path, not "/C:/..."', () => {
+    const track: Track = { ...(tracks[1] as Track), source: { format: 'rekordbox-xml', path: 'C:\\Music\\House\\Track.mp3' } };
+    const xml = exportRekordboxXml('S', [track]);
+    const parsed = importText(xml);
+    expect(parsed.tracks[0]?.source.path).toBe('C:\\Music\\House\\Track.mp3');
+  });
+
+  it('M3U8 strips a stray newline from a label and keeps a dash inside a title with no artist', () => {
+    const noArtistDash: Track = { ...(tracks[1] as Track), artist: '', title: 'Episode One - Part Two' };
+    const withNewline: Track = { ...(tracks[0] as Track), title: 'Glass\nHarbour', artist: 'A\r\nB' };
+    const m3u8 = exportM3u8([noArtistDash, withNewline]);
+    // #EXTM3U, then EXTINF + EXTART + path per track, then a trailing blank line: no extra lines
+    // from a newline embedded in a title or artist.
+    expect(m3u8.split('\n')).toHaveLength(1 + 2 * 3 + 1);
+    expect(m3u8).toContain('#EXTINF:372,Glass Harbour');
+    expect(m3u8).toContain('#EXTART:A B');
+    const parsed = importText(m3u8);
+    expect(parsed.tracks[0]).toMatchObject({ artist: '', title: 'Episode One - Part Two' });
+    expect(parsed.tracks[1]).toMatchObject({ artist: 'A B', title: 'Glass Harbour' });
+  });
+
+  it('CSV round trips a path column and protects a formula-like cell', () => {
+    const track: Track = {
+      ...(tracks[2] as Track),
+      title: '=SUM(A1:A9)',
+      source: { format: 'csv', path: 'C:\\Music\\Track.mp3' },
+    };
+    const csv = exportCsv([track]);
+    expect(csv).toContain("'=SUM(A1:A9)");
+    const parsed = importText(csv);
+    expect(parsed.tracks[0]?.title).toBe('=SUM(A1:A9)');
+    expect(parsed.tracks[0]?.source.path).toBe('C:\\Music\\Track.mp3');
+  });
 });

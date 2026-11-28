@@ -2,36 +2,32 @@ import { matchTracks } from './matcher';
 import type { Match, MatchOptions } from './matcher';
 import type { DjSet, SetItem, Track } from './types';
 
-/** One transition per consecutive pair of tracks actually found in the library. */
+/** One transition per consecutive pair of items in the set, at the same index as the item itself. */
 export interface SetTransition {
   /** Position of `from` in the set; `to` sits at `index + 1`. */
   index: number;
-  from: Track;
-  to: Track;
-  /** Null when the keys do not fit together at all, not even with a pitch change. */
+  /** Null when this item's track id is no longer in the library (for example after a re-import). */
+  from: Track | null;
+  to: Track | null;
+  /** Null when either side is missing, or when the keys do not fit even with a pitch change. */
   match: Match | null;
 }
 
-function resolveTracks(items: readonly SetItem[], tracksById: ReadonlyMap<string, Track>): Track[] {
-  const out: Track[] = [];
-  for (const item of items) {
-    const track = tracksById.get(item.trackId);
-    if (track) out.push(track);
-  }
-  return out;
-}
-
+/**
+ * Indexed exactly like `items`: a missing track leaves a null hole instead of shifting every
+ * transition after it. Dropping missing items first would make `transitions[i]` describe a
+ * different pair than `items[i]` and `items[i + 1]` render.
+ */
 export function setTransitions(
   items: readonly SetItem[],
   tracksById: ReadonlyMap<string, Track>,
   options: MatchOptions = {},
 ): SetTransition[] {
-  const tracks = resolveTracks(items, tracksById);
   const out: SetTransition[] = [];
-  for (let i = 0; i < tracks.length - 1; i++) {
-    const from = tracks[i] as Track;
-    const to = tracks[i + 1] as Track;
-    out.push({ index: i, from, to, match: matchTracks(from, to, options) });
+  for (let i = 0; i < items.length - 1; i++) {
+    const from = tracksById.get((items[i] as SetItem).trackId) ?? null;
+    const to = tracksById.get((items[i + 1] as SetItem).trackId) ?? null;
+    out.push({ index: i, from, to, match: from && to ? matchTracks(from, to, options) : null });
   }
   return out;
 }

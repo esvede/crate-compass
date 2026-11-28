@@ -61,8 +61,42 @@ test('the imported library survives a reload, and "Clear my data" removes it', a
   await page.reload();
   await expect(page.getByRole('heading', { name: 'Demo library' })).toBeVisible();
 
+  page.once('dialog', (dialog) => void dialog.accept());
   await page.getByRole('button', { name: 'Clear my data' }).click();
   await expect(page.getByRole('button', { name: 'Try the demo library' })).toBeVisible();
   await page.reload();
   await expect(page.getByRole('button', { name: 'Try the demo library' })).toBeVisible();
+});
+
+test('"Clear my data" asks first: dismissing the confirmation keeps the library', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Try the demo library' }).click();
+  await expect(page.getByRole('heading', { name: 'Demo library' })).toBeVisible();
+
+  page.once('dialog', (dialog) => void dialog.dismiss());
+  await page.getByRole('button', { name: 'Clear my data' }).click();
+  await expect(page.getByRole('heading', { name: 'Demo library' })).toBeVisible();
+});
+
+test('a set survives a smaller re-import by id, and honestly reports what is missing', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Try the demo library' }).click();
+  await expect(page.getByRole('heading', { name: 'Demo library' })).toBeVisible();
+
+  await page.getByRole('tab', { name: 'Set builder' }).click();
+  const adder = page.getByLabel('Add a track');
+  await adder.fill('a');
+  await page.locator('.set-builder .pick-list button').first().click();
+  await expect(page.locator('.set-row')).toHaveCount(1);
+
+  await page.getByRole('tab', { name: 'Report' }).click();
+  await page.getByRole('button', { name: 'Import another file' }).click();
+  await page.getByLabel('Library file').setInputFiles(fixture('library.csv'));
+  await expect(page.getByRole('heading', { name: 'Check the columns' })).toBeVisible();
+  await page.getByRole('button', { name: 'Import 8 rows' }).click();
+  await expect(page.getByText('Import report: CSV')).toBeVisible();
+
+  await page.getByRole('tab', { name: 'Set builder' }).click();
+  await expect(page.getByText(/not found in the current library/)).toBeVisible();
+  await expect(page.locator('.set-row-missing')).toHaveCount(1);
 });

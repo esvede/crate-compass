@@ -17,6 +17,11 @@ export function importM3u(text: string): ParsedImport {
   if (!looksLikeM3u(text)) throw new ImportError('This does not look like an M3U playlist.');
   const out: ParsedImport = { format: 'm3u', tracks: [], unreadableRows: [] };
   let info: { durationSec?: number; label: string } | null = null;
+  // Set only by an #EXTART line, including an empty one: this app's own exporter always writes one
+  // (see `src/export/m3u8.ts`), so its presence means the artist is known for certain, and the
+  // label is the title as it is, not something to split on " - ". A third-party file without an
+  // #EXTART line still falls back to that split.
+  let extArtist: string | null = null;
 
   text.split(/\r\n|\r|\n/).forEach((raw, index) => {
     const line = raw.trim();
@@ -26,28 +31,40 @@ export function importM3u(text: string): ParsedImport {
       if (!m) {
         out.unreadableRows.push({ row: index + 1, reason: 'Unreadable #EXTINF line' });
         info = null;
+        extArtist = null;
         return;
       }
       const seconds = Number(m[1]);
       info = { label: clean(m[2]), ...(seconds > 0 ? { durationSec: Math.round(seconds) } : {}) };
+      extArtist = null;
+      return;
+    }
+    if (line.startsWith('#EXTART:')) {
+      extArtist = clean(line.slice('#EXTART:'.length));
       return;
     }
     if (line.startsWith('#')) return;
     if (line.includes(String.fromCharCode(0))) {
       out.unreadableRows.push({ row: index + 1, reason: 'Line is not text' });
       info = null;
+      extArtist = null;
       return;
     }
     const fromFile = fromFileName(line);
     let { artist, title } = fromFile;
     if (info && info.label !== '') {
-      const parts = info.label.split(/\s+-\s+/);
-      if (parts.length >= 2) {
-        artist = clean(parts[0]);
-        title = clean(parts.slice(1).join(' - '));
-      } else {
+      if (extArtist !== null) {
+        artist = extArtist;
         title = info.label;
-        artist = '';
+      } else {
+        const parts = info.label.split(/\s+-\s+/);
+        if (parts.length >= 2) {
+          artist = clean(parts[0]);
+          title = clean(parts.slice(1).join(' - '));
+        } else {
+          title = info.label;
+          artist = '';
+        }
       }
     }
     if (title === '') {
@@ -63,6 +80,7 @@ export function importM3u(text: string): ParsedImport {
       out.tracks.push(track);
     }
     info = null;
+    extArtist = null;
   });
 
   if (out.tracks.length === 0 && out.unreadableRows.length === 0) throw new ImportError('The playlist is empty.');

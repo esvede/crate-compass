@@ -15,7 +15,7 @@ export interface CsvTable {
   badLines: { line: number; reason: string }[];
 }
 
-export const CSV_FIELDS = ['title', 'artist', 'bpm', 'key', 'genre', 'energy', 'album', 'duration', 'rating', 'label', 'year'] as const;
+export const CSV_FIELDS = ['title', 'artist', 'bpm', 'key', 'genre', 'energy', 'album', 'duration', 'rating', 'label', 'year', 'path'] as const;
 export type CsvField = (typeof CSV_FIELDS)[number];
 /** Column index per field; null: not in the file. */
 export type CsvMapping = Record<CsvField, number | null>;
@@ -32,6 +32,7 @@ const SYNONYMS: Record<CsvField, string[]> = {
   rating: ['rating', 'stars', 'waardering', 'beoordeling', 'bewertung'],
   label: ['label', 'record label'],
   year: ['year', 'jaar', 'released', 'release date', 'date', 'jahr'],
+  path: ['path', 'file path', 'filepath', 'location', 'file', 'filename'],
 };
 
 function detectDelimiter(text: string): string {
@@ -284,6 +285,12 @@ export function guessCsvMapping(table: CsvTable): CsvMapping {
   return mapping;
 }
 
+/** A cell this app's own CSV export prefixed with a quote to stop a spreadsheet from reading it as
+ * a formula (see `src/export/csv.ts`): undo that on the way back in. */
+function unescapeFormulaGuard(value: string): string {
+  return /^'[=+\-@]/.test(value) ? value.slice(1) : value;
+}
+
 /** Turn the rows into tracks with a mapping the user has seen and confirmed. */
 export function importCsv(table: CsvTable, mapping: CsvMapping): ParsedImport {
   if (mapping.title === null) throw new ImportError('Choose which column holds the title.');
@@ -297,7 +304,7 @@ export function importCsv(table: CsvTable, mapping: CsvMapping): ParsedImport {
   table.rows.forEach((row, index) => {
     const get = (field: CsvField): string => {
       const column = mapping[field];
-      return column === null ? '' : clean(row[column]);
+      return column === null ? '' : unescapeFormulaGuard(clean(row[column]));
     };
     const line = table.rowLines[index] ?? index + 1;
     const title = get('title');
@@ -306,6 +313,7 @@ export function importCsv(table: CsvTable, mapping: CsvMapping): ParsedImport {
       return;
     }
     const rating = toPositiveNumber(get('rating'));
+    const path = optionalText(get('path'));
     const track: DraftTrack = compact({
       title,
       artist: get('artist'),
@@ -318,7 +326,7 @@ export function importCsv(table: CsvTable, mapping: CsvMapping): ParsedImport {
       durationSec: toDurationSec(get('duration')),
       label: optionalText(get('label')),
       year: toYear(get('year')),
-      source: { format: 'csv' as const },
+      source: compact({ format: 'csv' as const, path }),
       tags: [],
     });
     out.tracks.push(track);

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { parseKey } from '../src/core/keys';
+import { isSameTrack, matchTracks } from '../src/core/matcher';
 import { findRoutes } from '../src/core/route';
 import type { KeyCode, Track } from '../src/core/types';
 
@@ -57,5 +58,62 @@ describe('findRoutes', () => {
   it('rejects a length under 2 and a route to the same track', () => {
     expect(findRoutes(ring[0] as Track, ring[1] as Track, 1, ring)).toEqual([]);
     expect(findRoutes(ring[0] as Track, ring[0] as Track, 3, ring)).toEqual([]);
+  });
+
+  it('rejects the final hop when the tempo is beyond the pitch range, even though the key fits', () => {
+    // 8A -> 9A -> 10A all fit by key; the only intermediate track available makes the last hop a
+    // 128 to 200 BPM jump, nowhere near the default 10% pitch range even at double time.
+    const start = track('s', '8A', 128);
+    const mid = track('m', '9A', 128);
+    const end = track('e', '10A', 200);
+    expect(findRoutes(start, end, 3, [start, mid, end])).toEqual([]);
+  });
+
+  describe('against an exhaustive search, with one key heavily over-represented', () => {
+    // A library shaped like a real one often is: dozens of tracks share the most common key, with
+    // just a few tracks bridging towards less common ones. A beam search that always prefers the
+    // free (same-key) option floods its beam with this cluster and never tries the bridge at all.
+    function clusterLibrary(): Track[] {
+      const cluster = Array.from({ length: 40 }, (_, i) => track(`cluster${i}`, '8A'));
+      const bridgeA = track('bridgeA', '9A');
+      const bridgeB = track('bridgeB', '10A');
+      const bridgeC = track('bridgeC', '11A');
+      const start = track('start', '8A');
+      const end = track('end', '12A');
+      return [start, end, bridgeA, bridgeB, bridgeC, ...cluster];
+    }
+
+    /** First-found depth-first search over every ordering: the ground truth to compare the beam
+     * search against. Only tractable because this library is small. */
+    function exhaustiveRouteExists(start: Track, end: Track, length: number, library: readonly Track[]): boolean {
+      const pool = library.filter((t) => !isSameTrack(t, start) && !isSameTrack(t, end));
+      const target = length - 2;
+      if (target < 0) return false;
+      if (target === 0) return matchTracks(start, end) !== null;
+      const used = new Array(pool.length).fill(false) as boolean[];
+      const search = (last: Track, depth: number): boolean => {
+        if (depth === target) return matchTracks(last, end) !== null;
+        for (let i = 0; i < pool.length; i++) {
+          if (used[i]) continue;
+          const candidate = pool[i] as Track;
+          if (!matchTracks(last, candidate)) continue;
+          used[i] = true;
+          if (search(candidate, depth + 1)) return true;
+          used[i] = false;
+        }
+        return false;
+      };
+      return search(start, 0);
+    }
+
+    const library = clusterLibrary();
+    const start = library.find((t) => t.id === 'start') as Track;
+    const end = library.find((t) => t.id === 'end') as Track;
+
+    it.each([3, 4, 5, 6])('agrees with the exhaustive search at length %i', (length) => {
+      const exhaustive = exhaustiveRouteExists(start, end, length, library);
+      const beam = findRoutes(start, end, length, library);
+      expect(beam.length > 0).toBe(exhaustive);
+    });
   });
 });

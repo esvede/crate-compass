@@ -222,6 +222,15 @@ export function matchTracks(from: Track, to: Track, options: MatchOptions = {}):
 }
 
 /**
+ * Whether a match is good enough to offer: a direct key fit still needs the tempo within reach,
+ * unless the caller explicitly wants mismatched tempos included.
+ */
+export function isAcceptableMatch(match: Match, options: MatchOptions = {}): boolean {
+  if (options.includeBpmMismatch) return true;
+  return !(match.key && match.bpm && !match.bpm.compatible);
+}
+
+/**
  * Ranked suggestions for what to play after `from`. Other copies of the same track (same path, or
  * same normalised artist and title) are never suggested: they would just repeat the track just played.
  */
@@ -231,7 +240,7 @@ export function findMatches(from: Track, tracks: readonly Track[], options: Matc
     if (isSameTrack(from, track)) continue;
     const match = matchTracks(from, track, options);
     if (!match) continue;
-    if (match.key && match.bpm && !match.bpm.compatible && !options.includeBpmMismatch) continue;
+    if (!isAcceptableMatch(match, options)) continue;
     out.push(match);
   }
   return out.sort((a, b) => b.score - a.score || a.track.title.localeCompare(b.track.title));

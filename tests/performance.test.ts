@@ -1,4 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { findRoutes } from '../src/core/route';
+import type { Track } from '../src/core/types';
+import { generateDemoLibrary } from '../src/demo/generate';
 import type { DraftTrack } from '../src/import/common';
 import { buildLibrary } from '../src/import/report';
 
@@ -25,5 +28,19 @@ describe('buildLibrary performance', () => {
     // The genre median used to be recomputed per track (quadratic): 10,000 tracks took 6 seconds,
     // 50,000 took 137 seconds. Computed once per genre, this stays well under a second.
     expect(elapsed).toBeLessThan(1000);
+  });
+});
+
+describe('findRoutes performance', () => {
+  it('searches a bridge over 10,000 tracks well under 300ms', () => {
+    const library = generateDemoLibrary(10000);
+    const withKey = library.tracks.filter((t) => t.key && t.bpm !== undefined);
+    const start = withKey[0] as Track;
+    const end = withKey[withKey.length - 1] as Track;
+    const begin = performance.now();
+    findRoutes(start, end, 6, library.tracks);
+    const elapsed = performance.now() - begin;
+    // Used to be 5.2 seconds: a beam search that scanned the whole library at every step.
+    expect(elapsed).toBeLessThan(300);
   });
 });

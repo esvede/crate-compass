@@ -37,6 +37,20 @@ test('removes a track from the set', async ({ page }) => {
   await expect(page.getByText('Add tracks above to start building a set.')).toBeVisible();
 });
 
+test('"Clear set" asks first, and dismissing the confirmation keeps the set', async ({ page }) => {
+  await page.getByLabel('Add a track').fill('a');
+  await page.locator('.set-builder .pick-list button').first().click();
+  await expect(page.locator('.set-row')).toHaveCount(1);
+
+  page.once('dialog', (dialog) => void dialog.dismiss());
+  await page.getByRole('button', { name: 'Clear set' }).click();
+  await expect(page.locator('.set-row')).toHaveCount(1);
+
+  page.once('dialog', (dialog) => void dialog.accept());
+  await page.getByRole('button', { name: 'Clear set' }).click();
+  await expect(page.locator('.set-row')).toHaveCount(0);
+});
+
 test('the bridge tool searches both ends and either offers a route or says plainly that none exists', async ({ page }) => {
   await page.getByLabel('Start track').fill('a');
   await page.locator('.bridge-tool .pick-list button').first().click();
@@ -52,6 +66,23 @@ test('the bridge tool searches both ends and either offers a route or says plain
     await routeFound.getByRole('button', { name: 'Use this route' }).click();
     await expect(page.locator('.set-row').first()).toBeVisible();
   }
+});
+
+test('print only shows the set list, in black on white, with nothing left taking up space', async ({ page }) => {
+  await page.getByLabel('Add a track').fill('a');
+  await page.locator('.set-builder .pick-list button').first().click();
+  await expect(page.locator('.set-row')).toHaveCount(1);
+
+  await page.emulateMedia({ media: 'print' });
+  // A plain tag selector, not getByRole: once display becomes none the element drops out of the
+  // accessibility tree, so a role-based locator can no longer resolve it to check its style.
+  const header = page.locator('h1');
+  expect(await header.evaluate((el) => getComputedStyle(el).display)).toBe('none');
+
+  const printOnly = page.locator('.print-only');
+  expect(await printOnly.evaluate((el) => getComputedStyle(el).display)).toBe('block');
+  expect(await printOnly.evaluate((el) => getComputedStyle(el).color)).toBe('rgb(0, 0, 0)');
+  await expect(printOnly.locator('li')).toHaveCount(1);
 });
 
 test('health check reports a clean set and export buttons produce a file', async ({ page }) => {

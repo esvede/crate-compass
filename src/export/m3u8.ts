@@ -12,17 +12,25 @@ function fallbackPath(track: Track): string {
   return `${name}.mp3`;
 }
 
+/** A line in an M3U8 file is one text line: a stray newline in a title or artist would corrupt the
+ * file's structure, so it is flattened to a space. */
+function oneLine(text: string): string {
+  return text.replace(/[\r\n]+/g, ' ').trim();
+}
+
 /**
- * An extended M3U8 playlist in set order. `src/import/m3u.ts` reads the "Artist - Title" label off
- * the #EXTINF line first, so that round-trips even when the path itself does not (a track without
- * a known file location still comes back with the right artist and title).
+ * An extended M3U8 playlist in set order. `src/import/m3u.ts` reads the title off the #EXTINF line
+ * and, when present, the artist off an #EXTART line. An #EXTART line (even an empty one, for a
+ * track with no artist) is always written: without it, a title that itself contains " - " (and no
+ * artist) would come back from a plain "Artist - Title" split with a false artist invented out of
+ * its own first half.
  */
 export function exportM3u8(tracks: readonly Track[]): string {
   const lines = ['#EXTM3U'];
   for (const track of tracks) {
-    const label = track.artist ? `${track.artist} - ${track.title}` : track.title;
     const duration = track.durationSec ?? -1;
-    lines.push(`#EXTINF:${duration},${label}`);
+    lines.push(`#EXTINF:${duration},${oneLine(track.title)}`);
+    lines.push(`#EXTART:${oneLine(track.artist)}`);
     lines.push(track.source.path ?? fallbackPath(track));
   }
   lines.push('');

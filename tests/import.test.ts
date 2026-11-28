@@ -142,7 +142,7 @@ describe('CSV', () => {
     const table = parseCsv(fixture('library.csv'));
     expect(table.hasHeader).toBe(true);
     expect(guessCsvMapping(table)).toEqual({
-      title: 0, artist: 1, bpm: 2, key: 3, genre: 4, energy: 5, album: 6, duration: 7, rating: 8, label: null, year: 9,
+      title: 0, artist: 1, bpm: 2, key: 3, genre: 4, energy: 5, album: 6, duration: 7, rating: 8, label: null, year: 9, path: null,
     });
   });
 
@@ -358,7 +358,8 @@ describe('import report', () => {
     const table = parseCsv(fixture('library.csv'));
     const library = buildLibrary(importCsv(table, guessCsvMapping(table)), { name: 'Test', id: 'lib', now: new Date('2026-01-02T03:04:05Z') });
     expect(library).toMatchObject({ id: 'lib', name: 'Test', importedAt: '2026-01-02T03:04:05.000Z' });
-    expect(library.tracks.map((t) => t.id)).toEqual(['t1', 't2', 't3', 't4', 't5', 't6', 't7']);
+    const ids = library.tracks.map((t) => t.id);
+    expect(new Set(ids).size).toBe(ids.length);
     expect(library.report).toEqual({
       format: 'csv',
       total: 7,
@@ -368,7 +369,7 @@ describe('import report', () => {
       ambiguousKeys: 0,
       likelyHalfBpm: [],
       likelyDoubleBpm: [],
-      duplicates: [['t1', 't7']],
+      duplicates: [[ids[0], ids[6]]],
       unreadableRows: [{ row: 8, reason: 'Row without a title' }],
     });
     expect(library.tracks[0]?.flags).toEqual(['duplicate']);

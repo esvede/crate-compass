@@ -20,6 +20,7 @@ const FIELD_NAMES: Record<CsvField, string> = {
   rating: 'Rating',
   label: 'Label',
   year: 'Year',
+  path: 'Path',
 };
 
 /** A demo library bigger than the default, for performance testing and screenshots. Not shown in the UI. */
@@ -121,6 +122,7 @@ export function App(): JSX.Element {
   };
 
   const clearMyData = async (): Promise<void> => {
+    if (!window.confirm('Clear your library and every saved set? This cannot be undone.')) return;
     await clearAll();
     setError(null);
     setView({ step: 'start' });

@@ -507,6 +507,10 @@ button.grid-row:focus-visible {
   border-bottom: 1px solid var(--border);
 }
 
+.match-row.warn {
+  color: var(--warning);
+}
+
 .match-main {
   display: flex;
   justify-content: space-between;
@@ -583,6 +587,11 @@ button.grid-row:focus-visible {
   cursor: grab;
 }
 
+.set-row-missing {
+  cursor: default;
+  border-style: dashed;
+}
+
 .set-row-index {
   color: var(--text-muted);
   font-variant-numeric: tabular-nums;
@@ -629,17 +638,27 @@ button.grid-row:focus-visible {
 }
 
 @media print {
-  body > * {
-    visibility: hidden;
+  /* display: none (not visibility: hidden) so hidden content leaves no blank space or trailing
+     page; visibility keeps the box and its height, which printed an empty second page. */
+  body * {
+    display: none !important;
+  }
+
+  html,
+  body {
+    background: #fff !important;
+    color: #000 !important;
   }
 
   .print-only,
   .print-only * {
-    visibility: visible;
+    display: revert !important;
+    color: #000 !important;
+    background: #fff !important;
   }
 
   .print-only {
-    display: block;
+    display: block !important;
     position: absolute;
     top: 0;
     left: 0;

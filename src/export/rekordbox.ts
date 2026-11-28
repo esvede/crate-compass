@@ -5,7 +5,9 @@ function xmlEscape(value: string): string {
   return value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 
-/** rekordbox stores a file path as a "file://localhost" URL, percent-encoded. */
+/** rekordbox stores a file path as a "file://localhost" URL, percent-encoded. A Windows path (with
+ * a drive letter) gets a leading slash before the drive letter, same as a real rekordbox export;
+ * `locationToPath` in `src/import/rekordbox.ts` knows to remove exactly that slash again. */
 function trackLocation(track: Track): string | undefined {
   const path = track.source.path;
   if (!path) return undefined;
