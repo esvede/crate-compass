@@ -251,7 +251,6 @@ a {
 .num,
 .num-input,
 .rank,
-.match-rank,
 .bpm,
 .stat dd,
 .set-row-index,
@@ -298,17 +297,6 @@ button.primary,
   background: var(--pill-on-bg);
   color: var(--pill-on-ink);
   border-color: var(--pill-on-line);
-}
-
-/* The one solid call to action in a list: ink block, square corners, never a pill. */
-button.mix {
-  --py: 0.4em;
-  --px: 0.8em;
-  border-radius: 0;
-  background: var(--ink);
-  color: var(--bg);
-  border-color: var(--ink);
-  font-weight: 600;
 }
 
 button.link {
@@ -532,7 +520,7 @@ footer {
   }
 }
 
-/* Workspace: tabs shared across report, library, next track and wheel */
+/* Workspace: the tabs shared by every view */
 
 .workspace {
   max-width: 100%;
@@ -572,7 +560,7 @@ footer {
   font-size: 0.8125rem;
 }
 
-/* Filters and chips, shared by the library view and the next track panel */
+/* Filters and chips, shared by the library view and the edit dialog */
 
 .filters {
   display: flex;
@@ -734,77 +722,6 @@ button.grid-row:focus-visible {
   right: 0;
 }
 
-/* Next track panel: the playing track as the one focal point, suggestions in the main column, the
-   track's own controls in a side column of 448 to 480px, per the house rule. */
-
-.now .eyebrow {
-  margin: 0 0 var(--space-1);
-  font-family: var(--font-mono);
-  font-size: 0.75rem;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--accent);
-}
-
-.now-title {
-  margin: 0;
-  font-size: 4rem;
-  line-height: 0.95;
-  letter-spacing: -0.02em;
-  font-weight: 800;
-}
-
-.now-facts {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-  font-size: 0.9375rem;
-  margin: var(--space-1) 0 var(--space-3);
-}
-
-.now-facts .key {
-  font-size: 0.9375rem;
-}
-
-.now-facts .key .kg {
-  width: 20px;
-  height: 20px;
-}
-
-/* Stacked, not side by side: the next track panel itself now lives in a fixed-width column (see
-   .next-work below), so its own suggestions and its own filters stack in that one column. */
-.next-body {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-}
-
-.next-aside {
-  min-width: 0;
-}
-
-/* The next track tab: the library on the left so a DJ can pick without leaving the panel, the
-   current track and its suggestions in a fixed column of 448 to 480px on the right, per the house
-   rule. On a phone the panel comes first: that is the one focal point of this tab. */
-.next-work {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 464px;
-  gap: var(--space-4);
-  align-items: start;
-}
-
-@media (max-width: 860px) {
-  .next-work {
-    grid-template-columns: 1fr;
-    gap: var(--space-3);
-  }
-
-  .next-panel {
-    order: -1;
-  }
-}
-
 .match-list {
   list-style: none;
   margin: 0;
@@ -819,51 +736,6 @@ button.grid-row:focus-visible {
 
 .match-row.warn {
   color: var(--warning);
-}
-
-.match-line {
-  display: grid;
-  grid-template-columns: 24px minmax(0, 1fr) auto;
-  align-items: start;
-  gap: 0 var(--space-2);
-}
-
-.match-rank {
-  color: var(--ink-3);
-  font-size: 1.125rem;
-  padding-top: 2px;
-}
-
-.match-row.rel-same .match-rank {
-  color: var(--same);
-}
-
-.match-main {
-  min-width: 0;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: var(--space-1) var(--space-2);
-}
-
-.match-title {
-  font-weight: 700;
-}
-
-.match-row.rel-same .key {
-  color: var(--same);
-}
-
-.match-reasons {
-  flex-basis: 100%;
-  margin: 2px 0 0;
-  font-family: var(--font-mono);
-  font-size: 0.75rem;
-  color: var(--ink-3);
-}
-
-.no-key-lock {
-  margin-top: var(--space-2);
 }
 
 /* Key wheel */
@@ -2158,10 +2030,6 @@ button.dig-card {
     font-size: 12px;
   }
 
-  .now-title {
-    font-size: 2.75rem;
-  }
-
   .tabs {
     flex-wrap: nowrap;
     overflow-x: auto;
@@ -2227,7 +2095,6 @@ button.dig-card {
     border-radius: 22px;
   }
 
-  button.mix,
   button.grid-row,
   button.dig-row,
   button.dig-card,
@@ -2283,4 +2150,53 @@ button.dig-card {
 .dig-pile-deeper {
   display: block;
   color: var(--ink-3);
+}
+
+/* The middle of the Dig board: what the DJ can change about this track, kept quiet. */
+.dig-centre-note,
+.dig-centre-pitch {
+  margin: 0;
+  font-size: 0.8125rem;
+  color: var(--ink-2);
+}
+
+.dig-centre-pitch {
+  color: var(--ink);
+}
+
+button.dig-edit-open {
+  margin-top: 4px;
+  font-size: 0.8125rem;
+  color: var(--ink-2);
+}
+
+input.dig-pitch {
+  width: 6ch;
+}
+
+.dig-card-pitch {
+  color: var(--ink-2);
+  font-weight: 500;
+}
+
+/* Editing the middle track: a dialog over the board, so the table never grows to make room. */
+dialog.dig-edit {
+  width: min(560px, calc(100vw - 32px));
+  padding: var(--space-3);
+  background: var(--bg);
+  color: var(--ink);
+  border: 1px solid var(--ink);
+  text-align: left;
+}
+
+dialog.dig-edit::backdrop {
+  background: color-mix(in oklab, var(--bg) 70%, transparent);
+}
+
+dialog.dig-edit h3 {
+  margin: 0 0 var(--space-1);
+}
+
+dialog.dig-edit .manual-entry {
+  margin: var(--space-2) 0;
 }

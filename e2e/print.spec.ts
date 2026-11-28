@@ -13,7 +13,7 @@ import { pdfText } from './pdfText';
  */
 
 const SCHEMES = ['light', 'dark'] as const;
-const TABS = ['Set builder', 'Library', 'Next track', 'Report'] as const;
+const TABS = ['Set builder', 'Library', 'Dig', 'Report'] as const;
 
 function squash(text: string): string {
   return text.replace(/\s+/g, '');

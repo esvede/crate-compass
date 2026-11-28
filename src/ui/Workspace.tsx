@@ -12,7 +12,6 @@ import type { DigSession } from './DigView';
 import { Key } from './Key';
 import { KeyWheelView } from './KeyWheelView';
 import { LibraryView } from './LibraryView';
-import { NextTrackPanel } from './NextTrackPanel';
 import { RecordView } from './RecordView';
 import { SetBuilderView } from './SetBuilderView';
 import { applyTheme, loadTheme, saveTheme, systemTheme } from './theme';
@@ -28,13 +27,12 @@ const FORMAT_NAMES: Record<Library['report']['format'], string> = {
   demo: 'Demo library',
 };
 
-type Tab = 'dig' | 'library' | 'records' | 'next' | 'wheel' | 'set' | 'report';
+type Tab = 'dig' | 'library' | 'records' | 'wheel' | 'set' | 'report';
 
 const TABS: { id: Tab; label: string }[] = [
   { id: 'dig', label: 'Dig' },
   { id: 'library', label: 'Library' },
   { id: 'records', label: 'Records' },
-  { id: 'next', label: 'Next track' },
   { id: 'wheel', label: 'Key wheel' },
   { id: 'set', label: 'Set builder' },
   { id: 'report', label: 'Report' },
@@ -204,27 +202,13 @@ export function Workspace(props: { library: Library; onReset: () => void; onLibr
             onSelect={setSelectedId}
             session={digSession}
             onSession={setDigSession}
+            pitchRange={pitchRange}
+            onLibraryChange={props.onLibraryChange}
           />
         )}
         {tab === 'report' && <Report library={library} notation={notation} formatName={FORMAT_NAMES[library.report.format]} onReset={props.onReset} />}
         {tab === 'library' && <LibraryView library={library} notation={notation} selectedId={selectedId} onSelect={selectAndDig} />}
         {tab === 'records' && <RecordView library={library} notation={notation} onSelect={selectAndDig} />}
-        {tab === 'next' && (
-          <div class="next-work">
-            <LibraryView library={library} notation={notation} selectedId={selectedId} onSelect={setSelectedId} />
-            <div class="next-panel">
-              <NextTrackPanel
-                library={library}
-                notation={notation}
-                pitchRange={pitchRange}
-                selectedId={selectedId}
-                onSelect={setSelectedId}
-                onClear={() => setSelectedId(null)}
-                onLibraryChange={props.onLibraryChange}
-              />
-            </div>
-          </div>
-        )}
         {tab === 'wheel' && <KeyWheelView library={library} notation={notation} selectedId={selectedId} onSelect={setSelectedId} />}
         {tab === 'set' && <SetBuilderView library={library} notation={notation} pitchRange={pitchRange} set={set} onChange={updateSet} />}
       </div>

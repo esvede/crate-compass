@@ -289,6 +289,32 @@ test.describe('on a phone, with a finger', () => {
     await expect(pile).not.toHaveClass(/fanned/);
   });
 
+  test('every control a thumb can reach is at least 44px in both directions, on every tab', async ({ page }) => {
+    const tooSmall = (): Promise<string[]> =>
+      page.evaluate(() =>
+        [...document.querySelectorAll('button, summary, select, input, a')]
+          .filter((e) => {
+            const r = e.getBoundingClientRect();
+            return r.width > 0 && r.height > 0 && (r.width < 44 || r.height < 44);
+          })
+          .map((e) => `${e.tagName.toLowerCase()} "${(e.textContent ?? '').trim().slice(0, 24)}"`),
+      );
+    // The demo library: it has records, duplicates and half-tempo tracks, so every tab is full.
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Try the demo library' }).tap();
+    await page.locator('.dig-row').nth(4).tap();
+    await page.getByRole('button', { name: 'Settings' }).tap();
+    expect(await tooSmall()).toEqual([]);
+    await page.locator('.dig-edit-open').tap();
+    expect(await tooSmall()).toEqual([]);
+    await page.getByRole('button', { name: 'Done' }).tap();
+    for (const tab of ['Library', 'Records', 'Key wheel', 'Set builder', 'Report']) {
+      await page.getByRole('tab', { name: tab }).tap();
+      await expect(page.getByRole('tab', { name: tab })).toHaveAttribute('aria-selected', 'true');
+      expect(await tooSmall(), tab).toEqual([]);
+    }
+  });
+
   test('the hints speak of tapping and dragging, not of hover or arrow keys', async ({ page }) => {
     await importFixture(page);
     await page.getByRole('button', { name: /Show the three hints/ }).tap();

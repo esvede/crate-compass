@@ -25,20 +25,6 @@ test('library view searches and filters, and picking a track opens the Dig scree
   await expect(page.locator('.dig-centre-title')).toBeVisible();
 });
 
-test('next track panel ranks suggestions and the safe-only filter narrows them', async ({ page }) => {
-  await page.getByRole('tab', { name: 'Next track' }).click();
-  await page.getByLabel('Find a track').fill('a');
-  await page.locator('.pick-list button').first().click();
-  await expect(page.locator('.next-track h2')).toBeVisible();
-  const before = await page.locator('.match-row').count();
-  expect(before).toBeGreaterThan(0);
-
-  await page.getByRole('button', { name: 'Safe only' }).click();
-  await expect(page.getByRole('button', { name: 'Safe only' })).toHaveAttribute('aria-pressed', 'true');
-  const after = await page.locator('.match-row').count();
-  expect(after).toBeLessThanOrEqual(before);
-});
-
 test('the key wheel highlights a selected track and zooms into a key on click', async ({ page }) => {
   await page.getByRole('tab', { name: 'Key wheel' }).click();
   await expect(page.locator('.wheel')).toBeVisible();

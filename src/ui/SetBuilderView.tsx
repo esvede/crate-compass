@@ -179,7 +179,7 @@ function BridgeTool(props: {
       {!sameTrack && keyless.length > 0 && (
         <p class="muted">
           {keyless.map((t) => trackLabel(t)).join(' and ')} {plural(keyless.length, 'has', 'have')} no key, so no length
-          will work: a bridge is built on keys. Pick the track on the Next track tab and enter its key there, or bridge between two other tracks.
+          will work: a bridge is built on keys. Dig from that track and use "Enter a key" under it, or bridge between two other tracks.
         </p>
       )}
       {!sameTrack && keyless.length === 0 && result !== null && result.routes.length === 0 && (

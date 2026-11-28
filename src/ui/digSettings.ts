@@ -15,12 +15,15 @@ export interface DigSettings {
   tolerance: number;
   /** 2 to 20 cards; 20 means all of them. */
   maxPerPile: number;
+  /** Playing without key lock: the pitch fader moves the key too, and the piles follow it. */
+  noKeyLock: boolean;
 }
 
 export const DEFAULT_DIG_SETTINGS: DigSettings = {
   kinds: [...ALL_KIND_IDS],
   tolerance: DEFAULT_TOLERANCE,
   maxPerPile: DEFAULT_PER_PILE,
+  noKeyLock: false,
 };
 
 const clamp = (value: number, min: number, max: number): number => Math.min(max, Math.max(min, value));
@@ -35,6 +38,7 @@ export function loadDigSettings(): DigSettings {
       kinds: kinds.length > 0 ? [...kinds] : [...ALL_KIND_IDS],
       tolerance: clamp(Math.round(Number(saved.tolerance ?? DEFAULT_TOLERANCE)) || 0, 0, ANY_TOLERANCE),
       maxPerPile: clamp(Math.round(Number(saved.maxPerPile ?? DEFAULT_PER_PILE)) || DEFAULT_PER_PILE, 2, ALL_PER_PILE),
+      noKeyLock: saved.noKeyLock === true,
     };
   } catch {
     // A browser with storage switched off still gets a working screen, just no memory.

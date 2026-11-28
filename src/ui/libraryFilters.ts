@@ -11,8 +11,8 @@ export interface LibraryFilters {
   energyMax?: number | undefined;
   genre?: string | undefined;
   ratingMin?: number | undefined;
-  /** Substring match against any of the track's tags. There is no playlist entity yet (that is a
-   * phase 3 idea); tags are the closest existing grouping, so this filter reads them as playlists. */
+  /** Substring match against any of the track's tags. There is no playlist entity; tags are the
+   * closest existing grouping, so this filter reads them as playlists. */
   tag?: string | undefined;
   /** A track matches when it carries any one of these flags (empty: no flag filter). */
   flags: TrackFlag[];

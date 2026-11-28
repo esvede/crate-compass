@@ -1,8 +1,12 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { Dispatch, StateUpdater } from 'preact/hooks';
 import type { JSX } from 'preact';
-import { formatKey } from '../core/keys';
+import { formatKey, transpose } from '../core/keys';
 import type { KeyNotation } from '../core/keys';
+import { BETWEEN_KEYS_CENTS, compareBpm, formatPitch, keyAtPitch, pitchRangeLabel } from '../core/pitch';
+import type { PitchRange } from '../core/pitch';
+import { applyManualEditToLibrary } from '../core/trackEdit';
+import type { ManualEdit } from '../core/trackEdit';
 import {
   ALL_KIND_IDS,
   ALL_PER_PILE,
@@ -18,6 +22,7 @@ import { plural } from './format';
 import { DEFAULT_DIG_SETTINGS, loadDigSettings, saveDigSettings } from './digSettings';
 import type { DigSettings } from './digSettings';
 import { KeyGlyph } from './Key';
+import { ManualEntry, recordNames, vinylSummary } from './TrackEdit';
 import { PHONE_QUERY, REDUCED_MOTION_QUERY, TOUCH_QUERY, useMediaQuery } from './useMediaQuery';
 import { VirtualList } from './VirtualList';
 
@@ -112,10 +117,19 @@ export interface DigSession {
   trail: string[];
   hints: readonly number[];
   uncovered: ReadonlySet<string>;
+  /** The pitch set for playing without key lock, in percent. */
+  pitch: number;
 }
 
 export function newDigSession(): DigSession {
-  return { trail: [], hints: [0], uncovered: new Set<string>() };
+  return { trail: [], hints: [0], uncovered: new Set<string>(), pitch: 0 };
+}
+
+/** The pitch the next track needs to run with this one, on the DJ's own fader; null when it needs none. */
+function pitchTipText(fromBpm: number | undefined, toBpm: number | undefined, range: PitchRange): string | null {
+  const match = compareBpm(fromBpm, toBpm, range);
+  if (!match || Math.abs(match.pitchPercent) < 0.05) return null;
+  return match.compatible ? `pitch ${formatPitch(match.pitchPercent)}` : `beyond ${pitchRangeLabel(range)}`;
 }
 
 export function DigView(props: {
@@ -125,6 +139,8 @@ export function DigView(props: {
   onSelect: (id: string) => void;
   session: DigSession;
   onSession: Dispatch<StateUpdater<DigSession>>;
+  pitchRange: PitchRange;
+  onLibraryChange: (library: Library) => void;
 }): JSX.Element {
   const { library, notation, session, onSession } = props;
   const phone = useMediaQuery(PHONE_QUERY);
@@ -160,12 +176,33 @@ export function DigView(props: {
   const currentId = trail.length > 0 ? (trail[trail.length - 1] as string) : null;
   const byId = useMemo(() => new Map(library.tracks.map((t) => [t.id, t])), [library]);
   const current = currentId === null ? null : (byId.get(currentId) ?? null);
+  const editRef = useRef<HTMLDialogElement>(null);
 
   // A track picked on another tab (the library list, the records view) starts a dig here.
   useEffect(() => {
     if (props.selectedId === null || props.selectedId === currentId) return;
     setTrail((t) => (t.includes(props.selectedId as string) ? t : [...t, props.selectedId as string]));
   }, [props.selectedId]);
+
+  // Without key lock the fader moves the key and the tempo together: the piles are dug around the
+  // key and tempo the record really plays at, not the ones in the catalogue.
+  const pitch = settings.noKeyLock ? session.pitch : 0;
+  const pitched = current?.key && settings.noKeyLock ? keyAtPitch(current.key, pitch) : null;
+  const digFrom: Track | null =
+    current && pitched && pitch !== 0
+      ? { ...current, key: pitched.key, ...(current.bpm !== undefined ? { bpm: current.bpm * (1 + pitch / 100) } : {}) }
+      : current;
+
+  // A narrower fader cannot keep a pitch that only a wider one reaches.
+  useEffect(() => {
+    if (Math.abs(session.pitch) > props.pitchRange) {
+      onSession((s) => ({ ...s, pitch: Math.max(-props.pitchRange, Math.min(props.pitchRange, s.pitch)) }));
+    }
+  }, [props.pitchRange]);
+
+  const saveEdit = (edit: ManualEdit): void => {
+    if (current) props.onLibraryChange(applyManualEditToLibrary(library, current.id, edit));
+  };
 
   const samples = useMemo(() => library.tracks.filter(isSampleTrack), [library]);
   const sampleIds = useMemo(() => new Set(samples.map((t) => t.id)), [samples]);
@@ -185,8 +222,8 @@ export function DigView(props: {
   );
 
   const piles = useMemo(
-    () => buildPiles(current, library.tracks, { kinds, tolerance: settings.tolerance, maxPerPile: settings.maxPerPile, tempoFilter }),
-    [current, library, kinds, settings.tolerance, settings.maxPerPile, tempoFilter],
+    () => buildPiles(digFrom, library.tracks, { kinds, tolerance: settings.tolerance, maxPerPile: settings.maxPerPile, tempoFilter }),
+    [current, library, kinds, settings.tolerance, settings.maxPerPile, tempoFilter, pitch],
   );
 
   // The counters are about the whole hand, not about the pile that happens to be on screen on a
@@ -194,14 +231,14 @@ export function DigView(props: {
   const allPiles = useMemo(
     () =>
       phone
-        ? buildPiles(current, library.tracks, {
+        ? buildPiles(digFrom, library.tracks, {
             kinds: settings.kinds,
             tolerance: settings.tolerance,
             maxPerPile: settings.maxPerPile,
             tempoFilter,
           })
         : piles,
-    [phone, piles, current, library, settings, tempoFilter],
+    [phone, piles, current, library, settings, tempoFilter, pitch],
   );
   const totals = useMemo(
     () => ({
@@ -635,10 +672,41 @@ export function DigView(props: {
               </label>
               <button
                 type="button"
+                class={settings.noKeyLock ? 'pill on' : 'pill'}
+                aria-pressed={settings.noKeyLock}
+                title="The pitch fader moves the key too"
+                onClick={() => update({ ...settings, noKeyLock: !settings.noKeyLock })}
+              >
+                No key lock
+              </button>
+              {settings.noKeyLock && (
+                <label class="dig-slider">
+                  pitch
+                  <input
+                    type="number"
+                    class="num-input dig-pitch"
+                    aria-label="Pitch change, without key lock"
+                    min={-props.pitchRange}
+                    max={props.pitchRange}
+                    step={0.1}
+                    value={session.pitch}
+                    onInput={(e) => {
+                      const n = Number(e.currentTarget.value);
+                      if (!Number.isFinite(n)) return;
+                      const next = Math.max(-props.pitchRange, Math.min(props.pitchRange, n));
+                      onSession((s) => ({ ...s, pitch: next }));
+                    }}
+                  />
+                  %
+                </label>
+              )}
+              <button
+                type="button"
                 class="pill"
                 onClick={() => {
                   update({ ...DEFAULT_DIG_SETTINGS, kinds: [...ALL_KIND_IDS] });
                   setTempoFilter('all');
+                  onSession((s) => ({ ...s, pitch: 0 }));
                 }}
               >
                 Reset
@@ -688,6 +756,19 @@ export function DigView(props: {
                 <p class="dig-centre-bpm num">
                   <b>{current.bpm ?? '-'}</b> BPM{current.genre === undefined ? '' : ` ${current.genre}`}
                 </p>
+                {centreNote(current) !== '' && <p class="dig-centre-note">{centreNote(current)}</p>}
+                {pitched && current.key && <p class="dig-centre-pitch">{pitchLine(current.key, pitch, notation)}</p>}
+                <button type="button" class="link dig-edit-open" aria-haspopup="dialog" onClick={() => editRef.current?.showModal()}>
+                  {current.key ? 'Edit key and BPM' : 'Enter a key'}
+                </button>
+                <dialog class="dig-edit" ref={editRef} aria-labelledby="dig-edit-title">
+                  <h3 id="dig-edit-title">{current.title}</h3>
+                  <p class="muted">Correct what the import got wrong, or fill in what it left out. Each field saves on its own.</p>
+                  <ManualEntry key={current.id} track={current} notation={notation} records={recordNames(library)} onSave={saveEdit} />
+                  <button type="button" class="pill" onClick={() => editRef.current?.close()}>
+                    Done
+                  </button>
+                </dialog>
               </>
             )}
           </div>
@@ -710,6 +791,8 @@ export function DigView(props: {
               onUncover={uncover}
               onKeyDown={(e) => onKindKey(e, pile)}
               onSwipe={stepKind}
+              fromBpm={digFrom?.bpm}
+              pitchRange={props.pitchRange}
             />
           ))}
 
@@ -724,6 +807,24 @@ export function DigView(props: {
       </div>
     </section>
   );
+}
+
+/** The record a track sits on and whether the DJ typed it in: the facts under the middle's BPM. */
+function centreNote(track: Track): string {
+  const parts = [vinylSummary(track)];
+  if (track.flags.includes('manual-entry')) parts.push('entered by you');
+  return parts.filter((p) => p !== '').join(', ');
+}
+
+/** Where the middle lands at this pitch without key lock; two keys when it sits between them. */
+function pitchLine(key: NonNullable<Track['key']>, pitch: number, notation: KeyNotation): string {
+  const result = keyAtPitch(key, pitch);
+  if (Math.abs(result.centsOff) > BETWEEN_KEYS_CENTS) {
+    const lower = formatKey(transpose(key, Math.floor(result.semitones)), notation);
+    const upper = formatKey(transpose(key, Math.ceil(result.semitones)), notation);
+    return `At ${formatPitch(pitch)} this sits between ${lower} and ${upper}: treat the piles as rough.`;
+  }
+  return `At ${formatPitch(pitch)} this lands in ${formatKey(result.key, notation)}.`;
 }
 
 /** Which pile a library row belongs to right now, so the row can carry the same colour and label. */
@@ -786,6 +887,8 @@ function PileView(props: {
   onUncover: (id: string) => void;
   onKeyDown: (e: KeyboardEvent) => void;
   onSwipe: (step: number) => void;
+  fromBpm: number | undefined;
+  pitchRange: PitchRange;
 }): JSX.Element {
   const { pile, offset } = props;
   const place = PLACES[pile.kind.id];
@@ -857,6 +960,7 @@ function PileView(props: {
         if (!isInTempo(card.tempo)) classes.push('off-tempo');
         if (!props.uncovered.has(card.track.id)) classes.push('unseen');
         if (props.justFound === card.track.id) classes.push('found');
+        const tip = pitchTipText(props.fromBpm, card.track.bpm, props.pitchRange);
         return (
           <button
             key={card.track.id}
@@ -880,7 +984,10 @@ function PileView(props: {
               <span class="ellipsis muted dig-card-artist">{card.track.artist}</span>
               <span class="dig-card-foot num">
                 <span>{card.track.bpm ?? '-'} BPM</span>
-                <span class={isInTempo(card.tempo) ? 'dig-card-tempo' : 'dig-card-tempo off'}>{tempoText(card.tempo)}</span>
+                <span class={isInTempo(card.tempo) ? 'dig-card-tempo' : 'dig-card-tempo off'}>
+                  {tempoText(card.tempo)}
+                  {tip !== null && <span class="dig-card-pitch">, {tip}</span>}
+                </span>
               </span>
             </span>
           </button>
