@@ -1,3 +1,4 @@
+import { newId } from '../core/id';
 import { normText } from '../core/normalize';
 import type { ImportReport, Library, Track, TrackFlag } from '../core/types';
 import type { ParsedImport } from './common';
@@ -128,7 +129,7 @@ export function buildLibrary(parsed: ParsedImport, options: LibraryOptions): Lib
     unreadableRows: parsed.unreadableRows,
   };
   return {
-    id: options.id ?? globalThis.crypto.randomUUID(),
+    id: options.id ?? newId(),
     name: options.name,
     importedAt: (options.now ?? new Date()).toISOString(),
     tracks,

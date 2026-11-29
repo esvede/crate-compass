@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { JSX } from 'preact';
+import { newId } from '../core/id';
 import { formatKey, KEY_NOTATION_LABELS } from '../core/keys';
 import type { KeyNotation } from '../core/keys';
 import { DEFAULT_PITCH_RANGE, pitchRangeLabel, PITCH_RANGES } from '../core/pitch';
@@ -39,7 +40,7 @@ const TABS: { id: Tab; label: string }[] = [
 ];
 
 function newSet(): DjSet {
-  return { id: globalThis.crypto.randomUUID(), name: 'My set', items: [] };
+  return { id: newId(), name: 'My set', items: [] };
 }
 
 export function Workspace(props: { library: Library; onReset: () => void; onLibraryChange: (library: Library) => void }): JSX.Element {

@@ -2,6 +2,12 @@
 
 All notable changes to Crate Compass.
 
+## Unreleased
+
+- Works when served over plain http (a LAN, a private network): ids for a library and a set no longer need
+  `crypto.randomUUID`, which a browser only offers on https or localhost. Before, the demo and every import stopped
+  with an error there.
+
 ## 0.9.0 - crate digging
 
 - **A new main screen, Dig**, and it is where an import lands: the track you click sits in the middle with its key at
