@@ -207,32 +207,6 @@ test.describe('the dig', () => {
     expect(await front.getAttribute('data-card')).toBe(after);
   });
 
-  test('a fanned pile never covers the middle or another pile', async ({ page }) => {
-    await openDemo(page);
-    await page.locator('.picker-row').nth(2).click();
-    for (const kind of ['same', 'up', 'boost', 'relative', 'down']) {
-      const pile = page.locator(`.dig-pile[data-pile="${kind}"]`);
-      if ((await pile.locator('.dig-card:not(.deep)').count()) === 0) continue;
-      await pile.locator('.dig-pile-head').hover();
-      await expect(pile).toHaveClass(/fanned/);
-      await page.waitForTimeout(550);
-      const hits = await page.evaluate((id) => {
-        const meets = (a: DOMRect, b: DOMRect): boolean => !(a.right <= b.left + 1 || a.left >= b.right - 1 || a.bottom <= b.top + 1 || a.top >= b.bottom - 1);
-        const fan = Array.from(document.querySelectorAll(`.dig-pile[data-pile="${id}"] .dig-card:not(.deep) .dig-card-in`)).map((e) => e.getBoundingClientRect());
-        const centre = Array.from(document.querySelector('.dig-centre')?.children ?? [])
-          .filter((c) => c.tagName !== 'DIALOG')
-          .map((c) => c.getBoundingClientRect())
-          .filter((r) => r.width > 0);
-        const others = Array.from(document.querySelectorAll('.dig-pile'))
-          .filter((p) => (p as HTMLElement).dataset['pile'] !== id)
-          .flatMap((p) => Array.from(p.querySelectorAll('.dig-card:not(.deep) .dig-card-in')).map((e) => e.getBoundingClientRect()));
-        return { centre: fan.some((f) => centre.some((c) => meets(f, c))), pile: fan.some((f) => others.some((o) => meets(f, o))) };
-      }, kind);
-      expect(hits, kind).toEqual({ centre: false, pile: false });
-      await page.mouse.move(2, 2);
-    }
-  });
-
   test('the trail is one line, shows the last five steps, and folds the older ones behind +N', async ({ page }) => {
     await openDemo(page);
     await page.locator('.picker-row').nth(2).click();

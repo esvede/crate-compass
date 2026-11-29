@@ -14,21 +14,23 @@ import {
   isInTempo,
   JUMP_KINDS,
   kindBetween,
+  pileCards,
 } from '../core/dig';
 import type { DigCard, JumpKind, JumpKindId, Pile, TempoFilter } from '../core/dig';
 import type { Library, Track } from '../core/types';
 import { keyShiftText, tempoText } from './digText';
 import { plural } from './format';
 import { clampPitch, readPitchOnLeave, readPitchWhileTyping, showPitch } from './pitchInput';
-import { DEFAULT_DIG_SETTINGS, loadDigSettings, saveDigSettings } from './digSettings';
+import { DEFAULT_DIG_SETTINGS, loadDigSettings, loadTipsHidden, saveDigSettings, saveTipsHidden } from './digSettings';
 import type { DigSettings } from './digSettings';
 import { KeyGlyph } from './Key';
 import type { PickerFilter } from './pickerList';
+import { PilePanel } from './PilePanel';
 import { Split } from './Split';
 import { ManualEntry, recordNames, vinylSummary } from './TrackEdit';
 import { TrackPicker } from './TrackPicker';
 import { stepTrail, trailView } from './trail';
-import { LOW_SCREEN_QUERY, PHONE_QUERY, REDUCED_MOTION_QUERY, TOUCH_QUERY, useMediaQuery } from './useMediaQuery';
+import { PHONE_QUERY, REDUCED_MOTION_QUERY, TOUCH_QUERY, useMediaQuery } from './useMediaQuery';
 import { createWheelAccumulator } from './wheelFlip';
 
 /**
@@ -36,88 +38,57 @@ import { createWheelAccumulator } from './wheelFlip';
  * kind of jump, each on the spot of that jump around the wheel. Flipping a pile is digging through
  * a crate; clicking a card makes it the new middle and the old one steps back into the trail.
  *
- * Where a pile sits and which way it opens are one decision, taken here once:
- *
  *     down     same      up        row 1: down, same, up
  *               centre             row 2: the centre, in the middle column
  *     relative           boost     row 3: relative, boost
  *
  * Clockwise from the top that is same, up, boost, relative, down: the order of the jumps around the
- * wheel. Every pile but "same" fans downward into a cell that is deliberately left empty, so a fan
- * never covers the centre or another pile; "same" fans upward for the same reason.
+ * wheel.
  *
- * A low screen (a laptop at 1366x768) cannot spare the room above the table that the upward fan
- * needs, nor the room under the bottom row that a downward fan needs, and still show all five piles.
- * There the table starts right under the counters and "same" still fans upward: for as long as the
- * pointer is on it the fan lies over the counters, which is better than lying over the middle
- * track. The two piles of the bottom row fan upward too, into the empty cells beside the middle.
+ * A pile has one size and nothing in it moves under the pointer: the wheel, a drag or the arrow keys
+ * flip the front card in place, and a click on the pile's header opens the whole pile as a list in a
+ * panel next to the table. The two used to fight (a hover fanned the pile open, the wheel flipped
+ * it, the cards moved under the pointer and the fan laid itself out again).
  */
 
 interface Place {
   row: number;
   column: number;
-  /** 1: the pile opens downward and its header sits above it. -1: the other way round. */
-  direction: 1 | -1;
   justify: 'start' | 'center' | 'end';
 }
 
 const PLACES: Record<JumpKindId, Place> = {
-  down: { row: 1, column: 1, direction: 1, justify: 'end' },
-  same: { row: 1, column: 2, direction: -1, justify: 'center' },
-  up: { row: 1, column: 3, direction: 1, justify: 'start' },
-  relative: { row: 3, column: 1, direction: 1, justify: 'end' },
-  boost: { row: 3, column: 3, direction: 1, justify: 'start' },
+  down: { row: 1, column: 1, justify: 'end' },
+  same: { row: 1, column: 2, justify: 'center' },
+  up: { row: 1, column: 3, justify: 'start' },
+  relative: { row: 3, column: 1, justify: 'end' },
+  boost: { row: 3, column: 3, justify: 'start' },
 };
 
-/** Cards in a pile at rest, and in a fanned-open pile. Deeper ones are there but not drawn. */
-const VISIBLE_STACKED = 7;
-const VISIBLE_FANNED = 5;
-/** How far apart the cards sit when a pile is fanned open, in px. */
-const FAN_STEP = 30;
-/**
- * The one pile that opens upward has no empty cell to open into: it opens into room the table keeps
- * free above it. Fewer cards a little closer together keep that room small, and every title still
- * shows above the card in front of it.
- */
-const VISIBLE_FANNED_UP = 4;
-const FAN_STEP_UP = 26;
-/** The room the table keeps above its top row, so the upward fan never leaves the table. */
-export const FAN_UP_REACH = (VISIBLE_FANNED_UP - 1) * FAN_STEP_UP;
+/** Cards drawn in a pile at rest. Deeper ones are there but not drawn. */
+const VISIBLE_STACKED = 5;
 const FLIP_MS = 450;
 /** How many steps of the trail show as chips; the older ones fold into one "+N" chip. */
 const TRAIL_VISIBLE = 5;
 const TRAIL_VISIBLE_PHONE = 3;
 const SPRING = 'cubic-bezier(.2,.8,.2,1)';
 
-/** Which way a pile opens: down on a phone, otherwise the way its place on the table leaves room. */
-function pileDirection(kind: JumpKindId, phone: boolean, low: boolean): 1 | -1 {
-  if (phone) return 1;
-  return low && PLACES[kind].row === 3 ? -1 : PLACES[kind].direction;
-}
-
-/** The room the table keeps under its bottom row, so a fan there never runs over the footer. */
-const FAN_DOWN_REACH = (VISIBLE_FANNED - 1) * FAN_STEP + 22;
-
-function visibleFanned(direction: number): number {
-  return direction === -1 ? VISIBLE_FANNED_UP : VISIBLE_FANNED;
-}
-
-function cardTransform(depth: number, fanned: boolean, direction: number): string {
-  if (fanned) return `translate(0px, ${(depth * (direction === -1 ? FAN_STEP_UP : FAN_STEP) * direction).toFixed(1)}px)`;
-  const tilt = depth === 0 ? 0 : ((depth * 37) % 5) - 2;
-  return `translate(${(depth * 1.5).toFixed(1)}px, ${(depth * 4 * direction).toFixed(1)}px) rotate(${tilt}deg) scale(${(1 - depth * 0.014).toFixed(3)})`;
+function cardTransform(depth: number): string {
+  const d = Math.min(depth, VISIBLE_STACKED);
+  const tilt = d === 0 ? 0 : ((d * 37) % 5) - 2;
+  return `translate(${(d * 1.5).toFixed(1)}px, ${(d * 4).toFixed(1)}px) rotate(${tilt}deg) scale(${(1 - d * 0.014).toFixed(3)})`;
 }
 
 /** The three hints, worded for a pointer and keyboard, and for a finger: a phone has no hover and no arrow keys. */
 const HINTS = {
   pointer: [
     'Click any track in the list. It lands in the middle, and five piles grow around it, one per jump on the wheel.',
-    'Scroll, drag or use the arrow keys on a pile to flip through it like records in a bin. Hover it to fan it open.',
+    'Scroll, drag or use the arrow keys on a pile to flip through it like records in a bin. Click its header to see the whole pile as a list.',
     'Click a card to make it the new middle. The trail at the top takes you back, and so does Backspace.',
   ],
   touch: [
     'Tap any track in the list. It lands in the middle, and the tracks that fit fall into piles, one per jump on the wheel.',
-    'Drag a pile up or down to flip through it like records in a bin. Tap its header to fan it open.',
+    'Drag a pile up or down to flip through it like records in a bin. Tap its header to see the whole pile as a list.',
     'Tap a card to make it the new middle. The trail at the top takes you back.',
   ],
 } as const;
@@ -137,7 +108,7 @@ export interface DigSession {
 }
 
 export function newDigSession(): DigSession {
-  return { trail: [], hints: [0], uncovered: new Set<string>(), pitch: 0 };
+  return { trail: [], hints: loadTipsHidden() ? [] : [0], uncovered: new Set<string>(), pitch: 0 };
 }
 
 export function DigView(props: {
@@ -154,7 +125,6 @@ export function DigView(props: {
 }): JSX.Element {
   const { library, notation, session, onSession } = props;
   const phone = useMediaQuery(PHONE_QUERY);
-  const low = useMediaQuery(LOW_SCREEN_QUERY);
   const reduced = useMediaQuery(REDUCED_MOTION_QUERY);
   const touch = useMediaQuery(TOUCH_QUERY);
   const hints = touch ? HINTS.touch : HINTS.pointer;
@@ -162,7 +132,10 @@ export function DigView(props: {
   const [settings, setSettings] = useState<DigSettings>(loadDigSettings);
   const [tempoFilter, setTempoFilter] = useState<TempoFilter>('all');
   const [offsets, setOffsets] = useState<Record<string, number>>({});
-  const [fanned, setFanned] = useState<JumpKindId | null>(null);
+  /** The pile whose whole list is open in the panel next to the table. One at a time. */
+  const [openPile, setOpenPile] = useState<JumpKindId | null>(null);
+  /** The header that opened the panel, so Esc and the close button hand the focus back to it. */
+  const opener = useRef<HTMLElement | null>(null);
   const [activeKind, setActiveKind] = useState<JumpKindId>('same');
   const [justFound, setJustFound] = useState<string | null>(null);
   const ringTimer = useRef<number | null>(null);
@@ -180,7 +153,6 @@ export function DigView(props: {
 
   const stageRef = useRef<HTMLDivElement>(null);
   const centreRef = useRef<HTMLDivElement>(null);
-  const lineRef = useRef<SVGPathElement>(null);
   /** The card that is on its way to the centre, so the arrival can be animated after the render. */
   const flight = useRef<{ from: DOMRect; title: string; kind: JumpKindId; oldTitle: DOMRect | null; oldText: string } | null>(null);
 
@@ -303,7 +275,7 @@ export function DigView(props: {
     setTrail((t) => stepTrail(t, track.id, fresh));
     setMoreOpen(false);
     setOffsets({});
-    setFanned(null);
+    setOpenPile(null);
     uncover(track.id);
     props.onSelect(track.id);
     if (phone) scrollToCentre.current = true;
@@ -315,7 +287,7 @@ export function DigView(props: {
     setMoreOpen(false);
     setTrail((t) => t.slice(0, index + 1));
     setOffsets({});
-    setFanned(null);
+    setOpenPile(null);
     const id = trail[index];
     if (id !== undefined) props.onSelect(id);
   };
@@ -329,56 +301,22 @@ export function DigView(props: {
     setOffsets((o) => ({ ...o, [pile.kind.id]: (o[pile.kind.id] ?? 0) + direction }));
     const landing = pile.shown[((direction > 0 ? 1 : size - 1) + before) % size];
     if (landing) uncover(landing.track.id);
+    dismissHint(1);
     if (!movingCard || reduced) return;
-    const dir = pileDirection(pile.kind.id, phone, low);
-    const open = fanned === pile.kind.id;
     const node = stageRef.current?.querySelector<HTMLElement>(
       `[data-pile="${pile.kind.id}"] [data-card="${CSS.escape(movingCard.track.id)}"]`,
     );
     if (!node) return;
-    const from = cardTransform(movingDepth, open, dir);
-    const to = cardTransform(direction > 0 ? size - 1 : 0, open, dir);
-    const lift = -dir * (open ? 24 : 44);
+    // The front card lifts and goes to the back, all inside the pile's own box: the pile keeps its size.
     node.animate(
       [
-        { transform: from, offset: 0 },
-        { transform: `translate(${direction > 0 ? 18 : -18}px, ${lift}px) rotate(${direction > 0 ? 5 : -5}deg) scale(1.05)`, offset: 0.45 },
-        { transform: to, offset: 1 },
+        { transform: cardTransform(movingDepth), offset: 0 },
+        { transform: `translate(${direction > 0 ? 14 : -14}px, -18px) rotate(${direction > 0 ? 4 : -4}deg) scale(1.03)`, offset: 0.45 },
+        { transform: cardTransform(direction > 0 ? size - 1 : 0), offset: 1 },
       ],
       { duration: FLIP_MS, easing: SPRING },
     );
-    dismissHint(1);
   };
-
-  // The line from the centre to the pile under the pointer: one soft line, and none at rest.
-  useLayoutEffect(() => {
-    const path = lineRef.current;
-    const stage = stageRef.current;
-    const centre = centreRef.current;
-    if (!path || !stage || !centre) return;
-    const pile = fanned === null ? null : stage.querySelector(`[data-pile="${fanned}"]`);
-    if (!pile || phone) {
-      path.removeAttribute('d');
-      return;
-    }
-    const base = stage.getBoundingClientRect();
-    const c = centre.getBoundingClientRect();
-    const p = pile.getBoundingClientRect();
-    const cx = c.left - base.left + c.width / 2;
-    const cy = c.top - base.top + c.height / 2;
-    const px = p.left - base.left + p.width / 2;
-    const py = p.top - base.top + p.height / 2;
-    const dx = px - cx;
-    const dy = py - cy;
-    const length = Math.hypot(dx, dy) || 1;
-    const start = Math.min(length * 0.4, 150);
-    const end = Math.max(start, length - Math.min(p.width, p.height) * 0.62);
-    path.setAttribute(
-      'd',
-      `M${(cx + (dx / length) * start).toFixed(1)} ${(cy + (dy / length) * start).toFixed(1)} L${(cx + (dx / length) * end).toFixed(1)} ${(cy + (dy / length) * end).toFixed(1)}`,
-    );
-    path.style.setProperty('--kind-colour', `var(--kind-${fanned})`);
-  }, [fanned, phone, currentId, piles]);
 
   // The card that was clicked flies to the centre, and the title it replaces flies to the trail.
   useLayoutEffect(() => {
@@ -473,7 +411,8 @@ export function DigView(props: {
       flip(pile, e.key === 'ArrowDown' ? 1 : -1);
       return;
     }
-    if (e.key === 'Enter' || e.key === ' ') {
+    // On the header button Enter and Space belong to the button: they open the list.
+    if ((e.key === 'Enter' || e.key === ' ') && e.target === e.currentTarget) {
       const size = pile.shown.length;
       if (size === 0) return;
       e.preventDefault();
@@ -500,6 +439,54 @@ export function DigView(props: {
     };
   }, [moreOpen]);
 
+  const closePanel = (): void => {
+    setOpenPile(null);
+    const back = opener.current;
+    opener.current = null;
+    if (back?.isConnected) back.focus({ preventScroll: true });
+  };
+
+  // The open pile closes on Escape and on a click anywhere outside the panel and the pile headers (a
+  // header of its own toggles the panel, so it must not close it first). A click, not a press: the
+  // table gives back the room of the panel, and that must not happen between the press and the click,
+  // or the click would land on whatever moved under the pointer. The listeners are set in a layout
+  // effect so they are there from the first frame the panel is.
+  useLayoutEffect(() => {
+    if (openPile === null) return;
+    const onKey = (e: KeyboardEvent): void => {
+      if (e.key === 'Escape') closePanel();
+    };
+    const onClick = (e: MouseEvent): void => {
+      const target = e.target as HTMLElement | null;
+      if (target?.closest('.dig-panel, .dig-pile-head')) return;
+      setOpenPile(null);
+      opener.current = null;
+    };
+    document.addEventListener('keydown', onKey);
+    document.addEventListener('click', onClick);
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      document.removeEventListener('click', onClick);
+    };
+  }, [openPile]);
+
+  // A pile that left the table (a kind switched off, another pile on a phone) leaves its panel with it.
+  useEffect(() => {
+    if (openPile !== null && !piles.some((p) => p.kind.id === openPile)) setOpenPile(null);
+  }, [piles, openPile]);
+
+  const togglePile = (kind: JumpKindId, head: HTMLElement): void => {
+    if (openPile === kind) {
+      closePanel();
+      return;
+    }
+    opener.current = head;
+    setOpenPile(kind);
+    dismissHint(1);
+  };
+
+  const openList = openPile === null ? null : (piles.find((p) => p.kind.id === openPile) ?? null);
+
   const activeIndex = settings.kinds.indexOf(activeKind);
   const stepKind = (step: number): void => {
     const list = settings.kinds;
@@ -525,20 +512,6 @@ export function DigView(props: {
       }
     >
       <div class="dig-board">
-        {hintsShown.length > 0 && (
-          <div class="dig-hints">
-            {hintsShown.map((n) => (
-              <div class="dig-hint" key={n}>
-                <span class="num dig-hint-n">{n + 1}</span>
-                <p>{hints[n]}</p>
-                <button type="button" class="link" aria-label={`Dismiss hint ${n + 1}`} onClick={() => dismissHint(n)}>
-                  Hide
-                </button>
-              </div>
-            ))}
-          </div>
-        )}
-
         <nav class="dig-trail" aria-label="Dig trail">
           <span class="dig-trail-label num">trail {trail.length > 0 ? trail.length : ''}</span>
           {hiddenSteps > 0 && (
@@ -740,11 +713,8 @@ export function DigView(props: {
           </span>
         </div>
 
-        <div class="dig-stage" ref={stageRef} data-phone={phone ? 'yes' : 'no'} style={{ '--fan-up-reach': `${FAN_UP_REACH}px`, '--fan-down-reach': `${FAN_DOWN_REACH}px` }}>
-          <svg class="dig-lines" aria-hidden="true">
-            <path ref={lineRef} class="dig-line" />
-          </svg>
-
+        <div class="dig-body">
+        <div class="dig-stage" ref={stageRef} data-phone={phone ? 'yes' : 'no'}>
           <div class="dig-centre" ref={centreRef}>
             {current === null ? (
               <p class="dig-centre-empty">
@@ -789,20 +759,46 @@ export function DigView(props: {
               hasCurrent={current !== null}
               hasKey={current?.key !== undefined}
               offset={offsets[pile.kind.id] ?? 0}
-              fanned={fanned === pile.kind.id}
+              open={openPile === pile.kind.id}
               uncovered={uncovered}
               justFound={justFound}
-              onFan={(open) => setFanned(open ? pile.kind.id : null)}
+              onOpen={(head) => togglePile(pile.kind.id, head)}
               onFlip={(direction) => flip(pile, direction)}
               onPick={(card, node) => dig(card.track, node, pile.kind.id)}
-              onUncover={uncover}
               onKeyDown={(e) => onKindKey(e, pile)}
               onSwipe={stepKind}
               pitchRange={props.pitchRange}
               noKeyLock={settings.noKeyLock}
-              low={low}
+              tempoFilter={tempoFilter}
             />
           ))}
+
+          {hintsShown.length > 0 && (
+            <div class="dig-tip" role="status" aria-label="Tip" key={hintsShown[0]}>
+              <span class="num dig-tip-n">
+                {(hintsShown[0] as number) + 1} / {hints.length}
+              </span>
+              <p>{hints[hintsShown[0] as number]}</p>
+              <span class="dig-tip-actions">
+                {hintsShown.length > 1 && (
+                  <button type="button" class="link" onClick={() => dismissHint(hintsShown[0] as number)}>
+                    Next
+                  </button>
+                )}
+                <button
+                  type="button"
+                  class="link"
+                  aria-label="Hide the tips"
+                  onClick={() => {
+                    setHintsShown(() => []);
+                    saveTipsHidden(true);
+                  }}
+                >
+                  Hide
+                </button>
+              </span>
+            </div>
+          )}
 
           {phone && settings.kinds.length > 1 && (
             <div class="dig-dots" aria-hidden="true">
@@ -811,6 +807,20 @@ export function DigView(props: {
               ))}
             </div>
           )}
+        </div>
+
+        {openList && (
+          <PilePanel
+            pile={openList}
+            list={pileCards(openList, tempoFilter)}
+            notation={notation}
+            pitchRange={props.pitchRange}
+            uncovered={uncovered}
+            phone={phone}
+            onPick={(card, row) => dig(card.track, row, openList.kind.id)}
+            onClose={closePanel}
+          />
+        )}
         </div>
       </div>
     </Split>
@@ -904,38 +914,24 @@ function PileView(props: {
   hasCurrent: boolean;
   hasKey: boolean;
   offset: number;
-  fanned: boolean;
+  open: boolean;
   uncovered: ReadonlySet<string>;
   justFound: string | null;
-  onFan: (open: boolean) => void;
+  onOpen: (head: HTMLElement) => void;
   onFlip: (direction: number) => void;
   onPick: (card: DigCard, node: HTMLElement | null) => void;
-  onUncover: (id: string) => void;
   onKeyDown: (e: KeyboardEvent) => void;
   onSwipe: (step: number) => void;
   pitchRange: PitchRange;
   noKeyLock: boolean;
-  low: boolean;
+  tempoFilter: TempoFilter;
 }): JSX.Element {
   const { pile, offset } = props;
   const place = PLACES[pile.kind.id];
-  const direction = pileDirection(pile.kind.id, props.phone, props.low);
-  const open = props.fanned;
   const size = pile.shown.length;
   const drag = useRef({ active: false, moved: false, x: 0, y: 0, taken: 0 });
   /** Adds up the wheel's deltas: a trackpad's dozens of small events are one notch, not dozens of flips. */
   const wheel = useRef(createWheelAccumulator());
-  /**
-   * The kind of pointer that last pressed on this pile. A finger has no hover: a tap sends a
-   * compatibility mouseover before its click, and opening the fan on that moved another card under
-   * the finger before the click landed. So only a mouse fans on hover, and for a finger the header
-   * is the one switch.
-   */
-  const pointer = useRef<string>('mouse');
-
-  const fanLimit = visibleFanned(direction);
-  const visible = Math.min(size, open ? fanLimit : VISIBLE_STACKED);
-  const deeper = size - visible + pile.hidden;
 
   const style: Record<string, string | number> = props.phone
     ? { '--kind-colour': `var(--kind-${pile.kind.id})` }
@@ -947,119 +943,18 @@ function PileView(props: {
         '--kind-colour': `var(--kind-${pile.kind.id})`,
       };
 
-  const header = (
-    <div class="dig-pile-head">
-      <span class="dig-pile-name">{pile.kind.name}</span>
-      <span class="num dig-pile-key">{pile.key ? formatKey(pile.key, props.notation) : ''}</span>
-      <span class="num dig-pile-count">
-        {props.hasKey ? (
-          <>
-            <b>{pile.inTempo.length}</b> in tempo of {pile.all.length}
-          </>
-        ) : (
-          'waiting for a track'
-        )}
-      </span>
-      <p class="dig-pile-why">
-        {pile.key ? pile.kind.why(pile.key) : ''}
-        {/* A pile that opens upward has no room above its fan for this note, so it sits here. */}
-        {direction === -1 && deeper > 0 && <span class="num dig-pile-deeper">+{deeper} deeper, keep flipping</span>}
-      </p>
-    </div>
-  );
-
-  const body = (
-    <div class="dig-pile-cards">
-      {size === 0 && (
-        <p class="dig-pile-empty">
-          {!props.hasCurrent
-            ? pile.kind.name
-            : !props.hasKey
-              ? 'this track has no key'
-              : pile.all.length === 0
-                ? `nothing in ${pile.key ? formatKey(pile.key, props.notation) : 'this key'}`
-                : 'nothing left after the filter'}
-        </p>
-      )}
-      {pile.shown.map((card, i) => {
-        const depth = ((i - offset) % size + size) % size;
-        const classes = ['dig-card'];
-        if (depth === 0) classes.push('front');
-        if (depth >= (open ? fanLimit : VISIBLE_STACKED)) classes.push('deep');
-        if (!isInTempo(card.tempo)) classes.push('off-tempo');
-        if (!props.uncovered.has(card.track.id)) classes.push('unseen');
-        if (props.justFound === card.track.id) classes.push('found');
-        const shift = props.noKeyLock ? keyShiftText(card.track.key, card.tempo, props.notation) : null;
-        // In an open fan a card can be pointed at only on the strip of it that shows: the card that
-        // lifts under the pointer covers the strips next to it, and if its whole face still caught
-        // the pointer, a sweep in that direction would skip the next card. The face is drawn full
-        // size; only the button around it, which takes the pointer, is cut to the strip.
-        const strip = !open ? null : direction === 1 ? (depth < visible - 1 ? FAN_STEP : null) : depth > 0 ? FAN_STEP_UP : null;
-        return (
-          <button
-            key={card.track.id}
-            type="button"
-            data-card={card.track.id}
-            class={classes.join(' ')}
-            // The stacking order goes through a custom property, not an inline z-index, so the
-            // stylesheet can still lift the card under the pointer above its neighbours.
-            style={{
-              transform: cardTransform(depth, open, direction),
-              '--z': open && direction === 1 ? depth + 1 : size - depth,
-              ...(strip === null ? {} : { height: `${strip}px` }),
-            }}
-            tabIndex={-1}
-            onPointerEnter={() => {
-              if (open) props.onUncover(card.track.id);
-            }}
-            onClick={(e) => {
-              if (drag.current.moved) return;
-              props.onPick(card, e.currentTarget as HTMLElement);
-            }}
-          >
-            <span class="dig-card-in">
-              <span class="ellipsis dig-card-title">{card.track.title}</span>
-              <span class="dig-card-sub">
-                <span class="ellipsis muted dig-card-artist">{card.track.artist}</span>
-                {shift !== null && (
-                  <span class="num dig-card-shift" title={`Without key lock, ${tempoText(card.tempo, props.pitchRange)} moves the key: ${shift}`}>
-                    {shift}
-                  </span>
-                )}
-              </span>
-              <span class="dig-card-foot num">
-                <span>{card.track.bpm ?? '-'} BPM</span>
-                <span class={isInTempo(card.tempo) ? 'dig-card-tempo' : 'dig-card-tempo off'}>{tempoText(card.tempo, props.pitchRange)}</span>
-              </span>
-            </span>
-          </button>
-        );
-      })}
-      {deeper > 0 && direction === 1 && <span class="dig-deeper num">+{deeper} deeper, keep flipping</span>}
-    </div>
-  );
+  const front = size === 0 ? 0 : ((offset % size) + size) % size;
+  const total = pileCards(pile, props.tempoFilter).length;
+  const sentence = pile.key ? pile.kind.why(pile.key) : '';
 
   return (
     <div
-      class={`dig-pile${open ? ' fanned' : ''}${direction === -1 ? ' upward' : ''}`}
+      class={`dig-pile${props.open ? ' open' : ''}`}
       data-pile={pile.kind.id}
       style={style}
       tabIndex={0}
       role="group"
       aria-label={`${pile.kind.name}${pile.key ? `, ${formatKey(pile.key, props.notation)}` : ''}, ${size} ${plural(size, 'card')}`}
-      onPointerEnter={(e) => {
-        if (e.pointerType === 'mouse') props.onFan(true);
-      }}
-      onPointerLeave={(e) => {
-        if (e.pointerType === 'mouse') props.onFan(false);
-      }}
-      onFocus={(e) => {
-        // Keyboard focus fans the pile open; the focus a tap gives it does not (see `pointer`).
-        if ((e.currentTarget as HTMLElement).matches(':focus-visible')) props.onFan(true);
-      }}
-      onBlur={(e) => {
-        if (!(e.currentTarget as HTMLElement).contains(e.relatedTarget as Node | null)) props.onFan(false);
-      }}
       onKeyDown={props.onKeyDown}
       onWheel={(e) => {
         if (size < 2) return;
@@ -1068,7 +963,6 @@ function PileView(props: {
         if (step !== 0) props.onFlip(step);
       }}
       onPointerDown={(e) => {
-        pointer.current = e.pointerType;
         drag.current = { active: true, moved: false, x: e.clientX, y: e.clientY, taken: 0 };
       }}
       onPointerMove={(e) => {
@@ -1098,21 +992,97 @@ function PileView(props: {
           drag.current.moved = false;
         }, 0);
       }}
-      onClick={(e) => {
-        if ((props.phone || pointer.current !== 'mouse') && (e.target as HTMLElement).closest('.dig-pile-head')) props.onFan(!props.fanned);
-      }}
     >
-      {direction === 1 ? (
-        <>
-          {header}
-          {body}
-        </>
-      ) : (
-        <>
-          {body}
-          {header}
-        </>
-      )}
+      <div class="dig-pile-top">
+        <button
+          type="button"
+          class="dig-pile-head"
+          aria-expanded={props.open}
+          aria-haspopup="dialog"
+          aria-label={`${pile.kind.name}: show all ${total} in a list`}
+          title={sentence === '' ? 'Show the whole pile as a list' : `${sentence} Click to see the whole pile as a list.`}
+          disabled={total === 0}
+          onClick={(e) => props.onOpen(e.currentTarget as HTMLElement)}
+        >
+          <span class="dig-pile-title">
+            <span class="dig-pile-name">{pile.kind.name}</span>
+            <span class="num dig-pile-key">{pile.key ? formatKey(pile.key, props.notation) : ''}</span>
+          </span>
+          <span aria-hidden="true" />
+          <span class="num dig-pile-count">
+            {props.hasKey ? (
+              <>
+                <b>{pile.inTempo.length}</b> in tempo of {pile.all.length}
+              </>
+            ) : (
+              'waiting for a track'
+            )}
+          </span>
+          <span class="num dig-pile-all" aria-hidden="true">
+            {total > 0 ? `all ${total}` : ''}
+          </span>
+        </button>
+        {size > 0 && (
+          <span class="num dig-pile-pos" aria-live="polite" title={`Card ${front + 1} of the ${size} on the table`}>
+            {front + 1} / {size}
+          </span>
+        )}
+      </div>
+
+      <div class="dig-pile-cards">
+        {size === 0 && (
+          <p class="dig-pile-empty">
+            {!props.hasCurrent
+              ? pile.kind.name
+              : !props.hasKey
+                ? 'this track has no key'
+                : pile.all.length === 0
+                  ? `nothing in ${pile.key ? formatKey(pile.key, props.notation) : 'this key'}`
+                  : 'nothing left after the filter'}
+          </p>
+        )}
+        {pile.shown.map((card, i) => {
+          const depth = ((i - offset) % size + size) % size;
+          const classes = ['dig-card'];
+          if (depth === 0) classes.push('front');
+          if (depth >= VISIBLE_STACKED) classes.push('deep');
+          if (!isInTempo(card.tempo)) classes.push('off-tempo');
+          if (!props.uncovered.has(card.track.id)) classes.push('unseen');
+          if (props.justFound === card.track.id) classes.push('found');
+          const shift = props.noKeyLock ? keyShiftText(card.track.key, card.tempo, props.notation) : null;
+          return (
+            <button
+              key={card.track.id}
+              type="button"
+              data-card={card.track.id}
+              class={classes.join(' ')}
+              // The stacking order goes through a custom property, not an inline z-index.
+              style={{ transform: cardTransform(depth), '--z': size - depth }}
+              tabIndex={-1}
+              onClick={(e) => {
+                if (drag.current.moved) return;
+                props.onPick(card, e.currentTarget as HTMLElement);
+              }}
+            >
+              <span class="dig-card-in">
+                <span class="ellipsis dig-card-title">{card.track.title}</span>
+                <span class="dig-card-sub">
+                  <span class="ellipsis muted dig-card-artist">{card.track.artist}</span>
+                  {shift !== null && (
+                    <span class="num dig-card-shift" title={`Without key lock, ${tempoText(card.tempo, props.pitchRange)} moves the key: ${shift}`}>
+                      {shift}
+                    </span>
+                  )}
+                </span>
+                <span class="dig-card-foot num">
+                  <span>{card.track.bpm ?? '-'} BPM</span>
+                  <span class={isInTempo(card.tempo) ? 'dig-card-tempo' : 'dig-card-tempo off'}>{tempoText(card.tempo, props.pitchRange)}</span>
+                </span>
+              </span>
+            </button>
+          );
+        })}
+      </div>
     </div>
   );
 }

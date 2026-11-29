@@ -24,10 +24,24 @@ test('arrow keys move the tab list and activate a tab without a click', async ({
   await page.getByRole('button', { name: 'Try the demo library' }).click();
   await page.getByRole('tab', { name: 'Dig' }).focus();
   await page.keyboard.press('ArrowRight');
+  // The order is Dig, Key wheel, Library, Records, Set builder, Report.
+  await expect(page.getByRole('tab', { name: 'Key wheel' })).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByRole('tab', { name: 'Key wheel' })).toBeFocused();
+  await page.keyboard.press('ArrowRight');
   await expect(page.getByRole('tab', { name: 'Library' })).toHaveAttribute('aria-selected', 'true');
-  await expect(page.getByRole('tab', { name: 'Library' })).toBeFocused();
+  await page.keyboard.press('ArrowLeft');
   await page.keyboard.press('ArrowLeft');
   await expect(page.getByRole('tab', { name: 'Dig' })).toHaveAttribute('aria-selected', 'true');
+  await page.keyboard.press('End');
+  await expect(page.getByRole('tab', { name: 'Report' })).toHaveAttribute('aria-selected', 'true');
+  await page.keyboard.press('ArrowRight');
+  await expect(page.getByRole('tab', { name: 'Dig' })).toHaveAttribute('aria-selected', 'true');
+});
+
+test('the tabs stand in the order Dig, Key wheel, Library, Records, Set builder, Report', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Try the demo library' }).click();
+  await expect(page.getByRole('tab')).toHaveText(['Dig', 'Key wheel', 'Library', 'Records', 'Set builder', 'Report']);
 });
 
 test('arrow keys move focus through the library list past the rendered rows', async ({ page }) => {

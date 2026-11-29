@@ -1,4 +1,4 @@
-// The six screenshots the README shows. Run "npm run build" first, then "node scripts/screenshots.mjs".
+// The screenshots the README shows. Run "npm run build" first, then "node scripts/screenshots.mjs".
 import { chromium } from '@playwright/test';
 import { preview } from 'vite';
 
@@ -12,23 +12,19 @@ await page.goto('http://localhost:4174/');
 await page.getByRole('button', { name: 'Try the demo library' }).click();
 await page.waitForSelector('.dig-stage');
 
-// Dig: a track in the middle, five piles around it.
+// Dig: a track in the middle, five piles around it. The first-run tip is put away for the picture.
 await page.locator('.picker-row').nth(2).click();
+await page.getByRole('button', { name: 'Hide the tips' }).click();
+await page.mouse.move(2, 2);
 await page.waitForTimeout(800);
 await shot('dig');
 
-// The same board with one pile fanned open, and the pointer on a card further down: that card
-// comes to the top of the fan.
-await page.locator('.dig-pile[data-pile="up"] .dig-pile-head').hover();
+// The same board with the whole of one pile open as a list next to the table.
+await page.locator('.dig-pile[data-pile="up"] .dig-pile-head').click();
+await page.mouse.move(2, 2);
 await page.waitForTimeout(600);
-const fanned = await page.locator('.dig-pile[data-pile="up"] .dig-card:not(.deep)').evaluateAll((cards) =>
-  cards.map((c) => c.getBoundingClientRect()).sort((a, b) => a.top - b.top).map((r) => ({ x: r.left, y: r.top })),
-);
-const second = fanned[2] ?? fanned[0];
-await page.mouse.move(second.x + 60, second.y + 10);
-await page.waitForTimeout(600);
-await shot('dig-fan');
-await page.mouse.move(0, 0);
+await shot('dig-pile');
+await page.keyboard.press('Escape');
 
 await page.getByRole('tab', { name: 'Library' }).click();
 await shot('library');
@@ -50,6 +46,12 @@ for (let i = 0; i < 4; i++) {
 await page.mouse.move(700, 600);
 await page.waitForTimeout(1200);
 await shot('set');
+
+// The legend, open over the Dig screen.
+await page.getByRole('tab', { name: 'Dig' }).click();
+await page.getByRole('button', { name: 'Legend', exact: true }).click();
+await page.waitForTimeout(400);
+await shot('legend');
 
 await page.close();
 await browser.close();

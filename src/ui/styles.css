@@ -492,7 +492,8 @@ footer {
   font-size: 0.8125rem;
   color: var(--ink-2);
   border-top: 1px solid var(--line);
-  padding: 4px 0;
+  /* The right end is where the legend button sits. */
+  padding: 4px 96px 4px 0;
 }
 
 /* Importing state */
@@ -1465,8 +1466,6 @@ button.pick-hit:hover {
 
 .dig {
   --card-w: clamp(240px, 22vw, 300px);
-  --card-h: 76px;
-  --fan-step: 30px;
 }
 
 @media (max-width: 1500px) {
@@ -1479,6 +1478,12 @@ button.pick-hit:hover {
    The frame of every tab that works on one track: the shared track list on the left, the work on
    the right. Both columns are as tall as the work area; the list scrolls inside its own box.
    --------------------------------------------------------------------------------------------- */
+
+/* Dig takes exactly the height the window leaves: the table of piles shrinks with it (see .dig-stage)
+   and the page scrolls only when even the smallest table does not fit. */
+.panel > .split.dig {
+  flex: 1 1 0;
+}
 
 .split {
   display: grid;
@@ -1582,7 +1587,7 @@ button.picker-add:focus-visible {
 
 button.picker-row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 40px 78px;
+  grid-template-columns: minmax(0, 1fr) 54px 68px;
   gap: var(--space-1);
   align-items: center;
   width: 100%;
@@ -1682,44 +1687,58 @@ button.picker-row:focus-visible {
 
 .dig-board {
   min-width: 0;
-  flex: 1 0 auto;
+  flex: 1 1 0;
   display: flex;
   flex-direction: column;
   gap: var(--space-1);
 }
 
-.dig-hints {
+/* The first-run tips: one at a time, a small card over the empty spot under the middle of the table.
+   They take no room in the layout, and "?" brings them back. */
+.dig-tip {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  z-index: 6;
+  width: clamp(220px, 30%, 340px);
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-  gap: var(--space-1);
-}
-
-.dig-hint {
-  display: grid;
-  grid-template-columns: 24px minmax(0, 1fr) auto;
-  gap: var(--space-1);
-  align-items: start;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 2px var(--space-1);
   padding: var(--space-1) var(--space-2);
   background: var(--ink);
   color: var(--bg);
-}
-
-.dig-hint p {
-  margin: 0;
   font-size: 0.8125rem;
+  transform: translateX(-50%);
+  animation: tip-in 0.25s ease;
 }
 
-.dig-hint-n {
-  justify-self: start;
-  font-size: 1.125rem;
-  font-weight: 700;
-  line-height: 1.2;
-  color: var(--bg);
-  border-bottom: 2px solid var(--accent);
+@keyframes tip-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 6px);
+  }
 }
 
-.dig-hint button.link {
+.dig-tip p {
+  grid-column: 1 / -1;
+  margin: 0;
+  line-height: 1.35;
+}
+
+.dig-tip-n {
+  font-size: 0.75rem;
+  opacity: 0.8;
+}
+
+.dig-tip-actions {
+  justify-self: end;
+  display: inline-flex;
+  gap: var(--space-2);
+}
+
+.dig-tip button.link {
   color: var(--bg);
+  font-size: 0.75rem;
 }
 
 /* The trail is always one line: the last five steps as chips of one width, older ones folded behind
@@ -2070,43 +2089,33 @@ button.dig-counter.on {
   font-weight: 600;
 }
 
-/* The table */
+/* The table. It is a size container: its height is whatever the window leaves, never what the piles
+   would like, and the cards (--card-h) are as tall as that height allows. */
+
+.dig-body {
+  flex: 1 1 0;
+  min-height: 0;
+  display: flex;
+  gap: var(--space-2);
+  min-width: 0;
+}
 
 .dig-stage {
   position: relative;
-  flex: 1 0 auto;
+  flex: 1 1 0;
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr) minmax(0, 1fr);
-  grid-template-rows: auto minmax(180px, 1fr) auto;
-  gap: var(--space-2);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: var(--space-1) var(--space-2);
   min-width: 0;
+  /* The least the table needs; below this height the page scrolls instead. */
+  min-height: 330px;
+  container-type: size;
   /* Wide screens must not push the piles apart: the table stops growing and stays centred, so the
      ring around the middle reads as one hand of cards instead of five lonely corners. */
   max-width: 1120px;
   margin-inline: auto;
   width: 100%;
-  /* Room above the one pile that opens upward, so its fan stays on the table and never reaches the
-     counters. The reach itself is set by DigView, next to the fan's own step. */
-  padding-top: calc(var(--fan-up-reach, 78px) + 4px);
-  /* And room under the bottom row, so its fans stay on the table and never run over the footer. */
-  padding-bottom: var(--fan-down-reach, 142px);
-}
-
-.dig-lines {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  pointer-events: none;
-  overflow: visible;
-}
-
-.dig-line {
-  fill: none;
-  stroke: var(--kind-colour, var(--line));
-  stroke-width: 1;
-  stroke-linecap: round;
-  opacity: 0.65;
 }
 
 .dig-centre {
@@ -2192,19 +2201,18 @@ h2.dig-centre-title {
   color: var(--ink);
 }
 
-/* One pile */
+/* One pile: a fixed size, and nothing in it moves under the pointer. The cards are as tall as the
+   table allows (the middle needs about 300px of the table, the heads and card edges of two rows about
+   120px more), between 60px and 84px. */
 
 .dig-pile {
+  --card-h: clamp(60px, calc((100cqh - 330px) / 2), 84px);
   position: relative;
   width: var(--card-w);
   max-width: 100%;
   display: grid;
   gap: 4px;
   outline: none;
-}
-
-.dig-pile-cards {
-  touch-action: none;
 }
 
 .dig-pile[data-pile='same'] {
@@ -2223,29 +2231,56 @@ h2.dig-centre-title {
   --kind-colour: var(--kind-down);
 }
 
-.dig-pile.fanned {
-  z-index: 5;
-}
-
-.dig-pile:focus-visible .dig-pile-head {
+.dig-pile:focus-visible {
   outline: 2px solid var(--focus);
-  outline-offset: 2px;
+  outline-offset: 4px;
 }
 
-.dig-pile-head {
+.dig-pile-top {
   position: relative;
+}
+
+/* The header is one button: a click anywhere on it opens the whole pile as a list. */
+button.dig-pile-head {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   gap: 0 var(--space-1);
   align-items: baseline;
+  width: 100%;
+  min-height: 0;
+  padding: 2px 0;
+  background: none;
+  border: none;
+  border-bottom: 1px solid transparent;
+  border-radius: 0;
+  text-align: left;
   font-size: 0.75rem;
   line-height: 1.3;
+  color: inherit;
+}
+
+button.dig-pile-head:disabled {
+  opacity: 1;
+  cursor: default;
+}
+
+button.dig-pile-head:not(:disabled):hover,
+.dig-pile.open button.dig-pile-head {
+  border-bottom-color: var(--kind-colour);
+}
+
+.dig-pile-title {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--space-1);
+  min-width: 0;
 }
 
 .dig-pile-name {
   font-weight: 700;
   font-size: 0.8125rem;
   color: var(--kind-colour);
+  white-space: nowrap;
 }
 
 .dig-pile-key {
@@ -2253,8 +2288,8 @@ h2.dig-centre-title {
 }
 
 .dig-pile-count {
-  grid-column: 1 / -1;
   color: var(--ink-3);
+  white-space: nowrap;
 }
 
 .dig-pile-count b {
@@ -2262,44 +2297,36 @@ h2.dig-centre-title {
   font-weight: 600;
 }
 
-/* The sentence that explains the jump: it waits just outside the header and steps in when the
-   pile opens, so five sentences do not shout at once. */
-.dig-pile-why {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: calc(100% + 2px);
-  margin: 0;
+.dig-pile-all {
   color: var(--ink-2);
-  /* On a low screen the top row's sentence steps in over the counters: it covers them, it never
-     runs through them. */
-  background: var(--bg);
+  white-space: nowrap;
+}
+
+button.dig-pile-head:not(:disabled):hover .dig-pile-all,
+.dig-pile.open .dig-pile-all {
+  color: var(--kind-colour);
+  text-decoration: underline;
+}
+
+/* Which card is in front, in the corner of the header: it counts as the wheel flips. */
+.dig-pile-pos {
+  position: absolute;
+  top: 2px;
+  right: 0;
   font-size: 0.75rem;
-  opacity: 0;
-  transform: translateY(4px);
-  transition:
-    opacity 0.2s ease,
-    transform 0.25s ease;
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--ink);
   pointer-events: none;
-}
-
-/* The pile that opens upward keeps its sentence in its own header, under the count: below it is the
-   middle of the table, and an overhanging line would run into "digging from". */
-.dig-pile.upward .dig-pile-why {
-  position: static;
-  transform: none;
-}
-
-.dig-pile.fanned .dig-pile-why,
-.dig-pile:focus-within .dig-pile-why {
-  opacity: 1;
-  transform: none;
 }
 
 .dig-pile-cards {
   position: relative;
   height: var(--card-h);
   width: 100%;
+  /* Room for the edges of the cards behind the front one, so the next pile never sits on them. */
+  margin-bottom: 18px;
+  touch-action: none;
 }
 
 .dig-pile-empty {
@@ -2328,9 +2355,16 @@ button.dig-card {
   text-align: left;
   transform-origin: 50% 50%;
   z-index: var(--z, 0);
+  /* Only the front card takes the pointer: the edges of the ones behind it are for looking. */
+  pointer-events: none;
   transition:
     transform 0.42s cubic-bezier(0.2, 0.8, 0.2, 1),
     opacity 0.25s ease;
+}
+
+button.dig-card.front {
+  pointer-events: auto;
+  cursor: pointer;
 }
 
 .dig-card.deep {
@@ -2338,8 +2372,6 @@ button.dig-card {
   pointer-events: none;
 }
 
-/* The face of a card is always full size, and the pointer goes through it to the button: in an
-   open fan the button is cut to the strip of the card that shows (see DigView.tsx). */
 .dig-card-in {
   position: relative;
   display: grid;
@@ -2347,12 +2379,12 @@ button.dig-card {
   align-content: start;
   width: 100%;
   height: var(--card-h);
+  overflow: hidden;
   pointer-events: none;
-  padding: 8px 10px;
+  padding: 6px 10px;
   background: var(--bg);
   border: 1px solid color-mix(in oklab, var(--kind-colour) 50%, var(--line));
   transition:
-    transform 0.25s cubic-bezier(0.2, 0.8, 0.2, 1),
     box-shadow 0.2s ease,
     border-color 0.2s ease;
 }
@@ -2392,7 +2424,7 @@ button.dig-card {
   display: flex;
   justify-content: space-between;
   gap: var(--space-1);
-  margin-top: 3px;
+  margin-top: 2px;
   font-size: 0.6875rem;
   color: var(--ink-2);
 }
@@ -2439,51 +2471,93 @@ button.dig-card {
   }
 }
 
-.dig-card:focus-visible .dig-card-in {
-  transform: translate(8px, -4px) scale(1.02);
-  border-color: var(--kind-colour);
-  box-shadow:
-    0 0 0 1px var(--kind-colour),
-    0 10px 28px color-mix(in oklab, var(--kind-colour) 38%, transparent);
-}
-
-/* Only a real pointer hovers: a finger's hover sticks after the tap and would leave a card lifted. */
+/* The front card answers the pointer with its edge and glow only: it never moves or changes size. */
 @media (hover: hover) {
-  .dig-pile.fanned .dig-card:hover .dig-card-in {
-    transform: translate(8px, -4px) scale(1.02);
+  .dig-card.front:hover .dig-card-in {
     border-color: var(--kind-colour);
     box-shadow:
       0 0 0 1px var(--kind-colour),
-      0 10px 28px color-mix(in oklab, var(--kind-colour) 38%, transparent);
-  }
-
-  .dig-pile.upward.fanned .dig-card:hover .dig-card-in {
-    transform: translate(8px, 4px) scale(1.02);
-  }
-
-  .dig-pile.fanned .dig-card:hover {
-    z-index: 99;
+      0 6px 20px color-mix(in oklab, var(--kind-colour) 30%, transparent);
   }
 }
 
-.dig-deeper {
-  position: absolute;
-  left: 0;
-  top: calc(100% + 4px);
-  font-size: 0.6875rem;
-  color: var(--ink-3);
-  white-space: nowrap;
-  opacity: 0;
-  transition: opacity 0.2s ease;
+/* The whole pile as a list, next to the table: the rows are the rows of the track list. */
+.dig-panel {
+  flex: none;
+  width: 340px;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  background: var(--bg);
+  border: 1px solid var(--ink);
+  outline: none;
+  animation: panel-in 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
-.dig-pile.upward .dig-deeper {
-  top: auto;
-  bottom: calc(100% + 4px);
+@keyframes panel-in {
+  from {
+    opacity: 0;
+    transform: translateX(12px);
+  }
 }
 
-.dig-pile.fanned .dig-deeper {
-  opacity: 1;
+.dig-panel-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 2px var(--space-1);
+  padding: var(--space-1) var(--space-2);
+  border-bottom: 1px solid var(--line);
+  border-top: 3px solid var(--kind-colour);
+}
+
+.dig-panel-head h3 {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-1);
+  margin: 0;
+  font-size: 1rem;
+}
+
+.dig-panel-name {
+  color: var(--kind-colour);
+}
+
+.dig-panel-key {
+  font-size: 0.8125rem;
+  color: var(--ink-2);
+}
+
+.dig-panel-head > p {
+  grid-column: 1 / -1;
+}
+
+.dig-panel-why,
+.dig-panel-count {
+  margin: 0;
+  font-size: 0.75rem;
+}
+
+.dig-panel-count b {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.dig-panel .fill {
+  --fill-min: 120px;
+}
+
+.dig-panel-rows {
+  border-top: none;
+}
+
+.picker-row-note {
+  color: var(--kind-colour);
+  font-weight: 600;
+}
+
+.dig-scrim {
+  display: none;
 }
 
 /* The card on its way to the centre */
@@ -2533,6 +2607,16 @@ button.dig-card {
     order: -1;
   }
 
+  .panel > .split.dig,
+  .dig-board,
+  .dig-body {
+    flex: none;
+  }
+
+  .dig-body {
+    display: block;
+  }
+
   .dig-stage {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
@@ -2540,10 +2624,17 @@ button.dig-card {
     height: auto;
     min-height: 0;
     gap: var(--space-3);
-    /* Every pile opens downward here, so no room is kept above the table; each pile keeps its own
-       room under it. */
-    padding-top: 0;
-    padding-bottom: 0;
+    container-type: normal;
+    max-width: none;
+  }
+
+  .dig-pile {
+    --card-h: 76px;
+    grid-row: auto !important;
+    grid-column: auto !important;
+    justify-self: stretch !important;
+    align-self: start !important;
+    width: 100%;
   }
 
   .dig-centre {
@@ -2555,13 +2646,37 @@ button.dig-card {
     font-size: 48px;
   }
 
-  .dig-pile {
-    grid-row: auto !important;
-    grid-column: auto !important;
-    justify-self: stretch !important;
-    align-self: start !important;
-    width: 100%;
-    margin-bottom: calc(var(--fan-step) * 2);
+  /* The tips sit over the page, above the legend button, instead of over a table that scrolls away. */
+  .dig-tip {
+    position: fixed;
+    left: var(--space-2);
+    right: 72px;
+    bottom: var(--space-2);
+    width: auto;
+    transform: none;
+    animation: none;
+  }
+
+  /* The list of a pile is a sheet from the bottom. */
+  .dig-scrim {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 55;
+    background: color-mix(in oklab, var(--bg) 55%, transparent);
+  }
+
+  .dig-panel {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 60;
+    width: auto;
+    height: min(72dvh, 560px);
+    border-width: 1px 0 0;
+    box-shadow: 0 -10px 30px rgba(0, 0, 0, 0.25);
+    animation: sheet-in 0.25s cubic-bezier(0.2, 0.8, 0.2, 1);
   }
 
   .dig-kinds {
@@ -2587,25 +2702,18 @@ button.dig-card {
   }
 }
 
-/* A low screen, such as a laptop at 1366x768: all five piles have to fit under the board without a
-   scroll, hints open included. Every pile fans downward (DigView.tsx, LOW_SCREEN_QUERY), so the room
-   above the table goes, and the board above it packs tighter. From 900px high nothing here applies. */
+@keyframes sheet-in {
+  from {
+    transform: translateY(24px);
+    opacity: 0;
+  }
+}
+
+/* A low screen, such as a laptop at 1366x768: the board above the table packs tighter, so the table
+   keeps the room it needs. From 900px high nothing here applies. */
 @media (min-width: 701px) and (max-height: 899.98px) {
   .dig-board {
     gap: 6px;
-  }
-
-  .dig-hint {
-    padding: 4px var(--space-2) 5px;
-  }
-
-  .dig-hint p {
-    font-size: 0.75rem;
-    line-height: 1.3;
-  }
-
-  .dig-hint-n {
-    font-size: 1rem;
   }
 
   .dig-trail {
@@ -2635,29 +2743,12 @@ button.dig-card {
     column-gap: var(--space-1);
   }
 
-  /* The top pile ("same") fans upward and its stack edges stand above it: room for those, none under
-     the bottom row, whose piles fan upward on a low screen. */
   .dig-stage {
-    grid-template-rows: auto minmax(156px, 1fr) auto;
-    row-gap: var(--space-1);
-    padding-top: 30px;
-    padding-bottom: 0;
+    row-gap: 4px;
   }
 
-  .dig-pile.upward[data-pile='relative'] .dig-pile-why,
-  .dig-pile.upward[data-pile='boost'] .dig-pile-why {
-    position: absolute;
-    top: calc(100% + 2px);
-    bottom: auto;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  /* The middle: clear of the card edges of the "same" pile above it, with the key and its name on
-     one line. */
+  /* The middle: the key and its name on one line. */
   .dig-centre {
-    padding-top: 18px;
     grid-template-columns: auto auto;
     justify-content: center;
     column-gap: 10px;
@@ -2701,6 +2792,10 @@ button.dig-card {
 
   button.dig-edit-open {
     margin-top: 0;
+  }
+
+  .dig-pile {
+    --card-h: clamp(60px, calc((100cqh - 270px) / 2), 84px);
   }
 }
 
@@ -2803,6 +2898,13 @@ button.dig-card {
     border-radius: 22px;
   }
 
+  /* The header of a pile opens its list: a thumb target too, with the rounded corners of a button
+     left off. */
+  button.dig-pile-head {
+    min-height: 44px;
+    border-radius: 0;
+  }
+
   button.grid-row,
   button.picker-row,
   button.dig-card,
@@ -2826,7 +2928,7 @@ button.dig-card {
   /* A target is 44px in both directions: a short label such as "Dig", "Hide" or "?" gets the
      width too, and the summary of a details list ("Duplicates") the height. */
   .tab,
-  .dig-hint button.link,
+  .dig-tip button.link,
   .dig-help {
     min-width: 44px;
     text-align: center;
@@ -2850,13 +2952,6 @@ button.dig-card {
   font-size: 1.25rem;
   font-weight: 700;
   text-align: center;
-}
-
-/* The deeper note of the pile that opens upward: its own line under the sentence, never a broken
-   tail of it. */
-.dig-pile-deeper {
-  display: block;
-  color: var(--ink-3);
 }
 
 /* The middle of the Dig board: what the DJ can change about this track, kept quiet. */
@@ -3363,5 +3458,250 @@ button.key-row:not(.related) .key-row-tempo {
 
   .library-view .fill {
     --fill-min: 60vh;
+  }
+}
+
+/* ---------------------------------------------------------------------------------------------
+   The legend: one small button at the bottom right of every tab, and a card that explains every
+   colour and mark. It is over the page only while it is open.
+   --------------------------------------------------------------------------------------------- */
+
+.legend-btn {
+  position: fixed;
+  right: var(--space-2);
+  bottom: 6px;
+  z-index: 40;
+  background: var(--bg);
+}
+
+.legend-card {
+  position: fixed;
+  right: var(--space-2);
+  bottom: 48px;
+  z-index: 41;
+  width: min(940px, calc(100vw - 2 * var(--space-2)));
+  max-height: calc(100dvh - 72px);
+  overflow-y: auto;
+  padding: var(--space-1) var(--space-2) var(--space-2);
+  background: var(--bg);
+  border: 1px solid var(--ink);
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.3);
+  outline: none;
+  animation: legend-in 0.2s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+@keyframes legend-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+.legend-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-1);
+  padding-bottom: var(--space-1);
+  border-bottom: 1px solid var(--ink);
+}
+
+.legend-head h2 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.legend-block h3 {
+  margin: 12px 0 6px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ink-2);
+}
+
+.legend-note {
+  margin: 4px 0 0;
+  font-size: 0.75rem;
+}
+
+.legend-columns {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  column-gap: var(--space-3);
+}
+
+.legend-wide {
+  grid-column: 1 / -1;
+}
+
+.legend-kinds,
+.legend-set,
+.legend-lines {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+
+
+
+.legend-kinds li,
+.legend-set li {
+  --kind-colour: var(--ink-3);
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-size: 0.8125rem;
+}
+
+.legend-kinds li[data-kind='same'] {
+  --kind-colour: var(--kind-same);
+}
+.legend-kinds li[data-kind='up'] {
+  --kind-colour: var(--kind-up);
+}
+.legend-kinds li[data-kind='boost'] {
+  --kind-colour: var(--kind-boost);
+}
+.legend-kinds li[data-kind='relative'] {
+  --kind-colour: var(--kind-relative);
+}
+.legend-kinds li[data-kind='down'] {
+  --kind-colour: var(--kind-down);
+}
+
+.legend-kind-text {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: var(--space-1);
+  min-width: 0;
+}
+
+.legend-kinds .legend-kind-text b {
+  color: var(--kind-colour);
+}
+
+.legend-mark {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--kind-colour);
+  color: var(--bg);
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.legend-mark[data-len='3'] {
+  font-size: 9px;
+  letter-spacing: -0.06em;
+}
+
+.legend-set .legend-mark[data-tone='kind'] {
+  --kind-colour: var(--kind-up);
+}
+.legend-set .legend-mark[data-tone='pitched'] {
+  background: var(--warning);
+}
+.legend-set .legend-mark[data-tone='clash'] {
+  background: var(--danger);
+}
+.legend-set .legend-mark[data-tone='other'],
+.legend-set .legend-mark[data-tone='unknown'] {
+  background: var(--ink-3);
+}
+
+.legend-keys {
+  display: flex;
+  gap: var(--space-2);
+  margin: 0;
+}
+
+.legend-key {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.875rem;
+}
+
+.legend-key .kg {
+  width: 18px;
+  height: 18px;
+}
+
+.legend-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  margin: 0;
+}
+
+.legend-tag {
+  --kind-colour: var(--ink-3);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--kind-colour);
+}
+
+.legend-tag[data-kind='same'] {
+  --kind-colour: var(--kind-same);
+}
+.legend-tag[data-kind='up'] {
+  --kind-colour: var(--kind-up);
+}
+.legend-tag[data-kind='boost'] {
+  --kind-colour: var(--kind-boost);
+}
+.legend-tag[data-kind='relative'] {
+  --kind-colour: var(--kind-relative);
+}
+.legend-tag[data-kind='down'] {
+  --kind-colour: var(--kind-down);
+}
+
+.legend-lines li {
+  display: grid;
+  gap: 0;
+  font-size: 0.75rem;
+}
+
+.legend-sample {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.legend-sample[data-tone='warning'] {
+  color: var(--warning);
+}
+
+@media (max-width: 700px) {
+  .legend-card {
+    left: var(--space-1);
+    right: var(--space-1);
+    width: auto;
+    bottom: 56px;
+  }
+
+  .legend-columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (min-width: 701px) and (max-width: 1100px) {
+  .legend-columns {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media print {
+  .legend-btn,
+  .legend-card {
+    display: none !important;
   }
 }

@@ -4,7 +4,25 @@ All notable changes to Crate Compass.
 
 ## Unreleased
 
-Work towards 0.10.0: one app, built from the same parts on every tab.
+Work towards 0.10.0: one app, built from the same parts on every tab, and a last round on the piles.
+
+- **Piles without a fan.** A pile has one size and nothing in it moves under the pointer: hovering or focusing it opens
+  nothing, and the line from the middle to the hovered pile is gone. The wheel (one card per notch), a drag or the arrow
+  keys flip the front card in place with a short animation, and a counter on the pile ("3 / 8") says which card is in
+  front. Only the front card takes a click.
+- **A pile as a list.** A click on the header of a pile ("all 37") opens the whole pile in a panel next to the table
+  (a sheet from the bottom on a phone), with the rows of the track list and the tempo line of each card. It scrolls
+  natively; a click on a row makes it the new middle. One panel at a time; Esc, the close button or a click outside
+  closes it.
+- **Dig always fits the window.** The table is a grid that takes the height that is left, and the cards (60 to 84px)
+  follow it, so the page does not scroll at 1920x950, 1920x1080, 1440x900 or 1366x768. The first-run tips are one
+  small card at a time over the table instead of a row in the layout, can be hidden for good, and come back one at a
+  time behind the "?" button.
+- **A legend on every tab.** A button at the bottom right opens a card that explains the five jumps (mark, colour,
+  name, sentence), the key marks, the tempo lines ("same tempo", "pitch +x%", "beyond ±N%"), the fit marks in the
+  lists, the dots, and the marks between two tracks in the Set builder. Esc, the button or a click elsewhere closes it.
+- **Tab order:** Dig, Key wheel, Library, Records, Set builder, Report.
+- The BPM column of the track lists has room for a decimal BPM.
 
 - **One page frame for every tab.** The app fills the window exactly (header, tabs, work area, footer), on 100dvh. The
   work area takes whatever is left, and the page scrolls only when a tab really needs more than that: no guessed
@@ -29,9 +47,6 @@ Work towards 0.10.0: one app, built from the same parts on every tab.
 - **Dig: the wheel on a pile.** The wheel's deltas are added up and one card flips per notch of about 100px, with a short
   pause after each flip, so a trackpad or a smooth-scrolling mouse no longer races through the pile. A mouse that
   scrolls by lines or pages flips one card per event.
-- **Dig: a fanned pile never covers the middle or another pile.** On a low screen the "same" pile fans upward, over the
-  counters, instead of down over the middle track, and the two piles of the bottom row fan upward into the empty cells
-  beside the middle, which lets the whole table fit a 1366x768 screen without scrolling.
 - **Dig: the trail is one line.** The last five steps are chips of one width, each with the key mark in the colour of the
   jump into it and the title cut with an ellipsis; the current track is the last chip and marked. Older steps fold into a
   "+N" chip that opens a list, and a click there jumps back. A track picked from the list starts a new trail, a card

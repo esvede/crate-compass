@@ -89,13 +89,13 @@ test('samples are hidden behind a count until you ask for them', async ({ page }
 
 test('the settings on the board survive a reload', async ({ page }) => {
   await importFixture(page);
-  await page.getByRole('button', { name: /\+2 boost/ }).click();
+  await page.locator('.dig-kinds').getByRole('button', { name: /\+2 boost/ }).click();
   await page.getByLabel('Maximum per pile').fill('4');
   await expect(page.locator('.dig-pile[data-pile="boost"]')).toHaveCount(0);
 
   await page.reload();
   await expect(page.locator('.dig-stage')).toBeVisible();
-  await expect(page.getByRole('button', { name: /\+2 boost/ })).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.locator('.dig-kinds').getByRole('button', { name: /\+2 boost/ })).toHaveAttribute('aria-pressed', 'false');
   await expect(page.getByLabel('Maximum per pile')).toHaveValue('4');
   await expect(page.locator('.dig-pile')).toHaveCount(4);
 
@@ -230,10 +230,13 @@ test.describe('with motion switched off', () => {
     expect(await running()).toBe(0);
 
     const pile = page.locator('.dig-pile[data-pile="same"]');
-    await pile.locator('.dig-pile-head').hover();
-    await expect(pile).toHaveClass(/fanned/);
+    await pile.locator('.dig-pile-head').click();
+    await expect(page.locator('.dig-panel')).toBeVisible();
     expect(await running()).toBe(0);
+    await page.keyboard.press('Escape');
+    await expect(page.locator('.dig-panel')).toHaveCount(0);
 
+    await pile.locator('.dig-card.front').hover();
     await page.mouse.wheel(0, 120);
     expect(await running()).toBe(0);
 
@@ -259,113 +262,241 @@ for (const { file, rows } of [
   });
 }
 
-test('the card under the pointer comes to the top of a fanned pile', async ({ page }) => {
-  await importFixture(page);
-  await page.getByRole('button', { name: /Anchor/ }).first().click();
-  const pile = page.locator('.dig-pile[data-pile="same"]');
-  await pile.locator('.dig-pile-head').hover();
-  await expect(pile).toHaveClass(/fanned/);
-
-  // The cards overlap when fanned. Point at the visible strip of one in the middle, then ask the
-  // page which card is drawn on top at that card's own centre: it has to be the hovered one.
-  const cards = pile.locator('.dig-card:not(.deep)');
-  const boxes: { id: string; x: number; y: number; w: number; h: number }[] = [];
-  for (let i = 0; i < (await cards.count()); i++) {
-    const box = await cards.nth(i).boundingBox();
-    const id = await cards.nth(i).getAttribute('data-card');
-    if (box && id) boxes.push({ id, x: box.x, y: box.y, w: box.width, h: box.height });
-  }
-  boxes.sort((a, b) => a.y - b.y);
-  const middle = boxes[1] as (typeof boxes)[number];
-  await page.mouse.move(middle.x + 40, middle.y + 8);
-  // Drawn on top means: the highest stacking order in its pile, and its face at full card height.
-  await expect
-    .poll(() =>
-      pile.locator('.dig-card:not(.deep)').evaluateAll((els) => {
-        const ranked = els
-          .map((e) => ({ id: e.getAttribute('data-card'), z: Number(getComputedStyle(e).zIndex) }))
-          .sort((a, b) => b.z - a.z);
-        return ranked[0]?.id;
+/** The box of every pile on the table, rounded to whole pixels. */
+const pileBoxes = (page: Page): Promise<string> =>
+  page.locator('.dig-pile').evaluateAll((piles) =>
+    JSON.stringify(
+      piles.map((p) => {
+        const r = p.getBoundingClientRect();
+        return [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)];
       }),
-    )
-    .toBe(middle.id);
-  const face = await pile.locator(`.dig-card[data-card="${middle.id}"] .dig-card-in`).boundingBox();
-  expect(face?.height ?? 0).toBeGreaterThanOrEqual(70);
-});
+    ),
+  );
 
-/**
- * A slow sweep of the mouse through an open fan, 3px at a time, the way a DJ reads down a pile:
- * every card in the fan has to come up under the pointer at least once, going down and going up.
- * The card that lifts may never swallow the strip of the next one.
- */
-for (const kind of ['down', 'same'] as const) {
-  test(`a sweep through the open ${kind} pile reaches every card, in both directions`, async ({ page }) => {
-    await page.setViewportSize({ width: 1366, height: 1000 });
-    await page.goto('/');
-    await page.getByRole('button', { name: 'Try the demo library' }).click();
-    await page.locator('.picker-row').nth(4).click();
-    const pile = page.locator(`.dig-pile[data-pile="${kind}"]`);
-    await pile.locator('.dig-pile-head').hover();
-    await expect(pile).toHaveClass(/fanned/);
-    await page.waitForTimeout(500);
-
-    await page.evaluate(() => {
-      const w = window as unknown as { hovered: Set<string> };
-      w.hovered = new Set();
-      document.addEventListener('pointerover', (e) => {
-        const id = (e.target as Element | null)?.closest('.dig-card')?.getAttribute('data-card');
-        if (id) w.hovered.add(id);
-      });
-    });
-    const faces = await pile.locator('.dig-card:not(.deep)').evaluateAll((els) =>
-      els.map((e) => ({ id: e.getAttribute('data-card') as string, ...e.getBoundingClientRect().toJSON() })),
-    );
-    expect(faces.length).toBeGreaterThanOrEqual(4);
-    const x = Math.round((faces[0]?.left ?? 0) + 120);
-    const top = Math.min(...faces.map((f) => f.top)) + 2;
-    const bottom = Math.max(...faces.map((f) => f.top + 76)) - 2;
-    const ids = faces.map((f) => f.id).sort();
-    const hovered = (): Promise<string[]> =>
-      page.evaluate(() => [...(window as unknown as { hovered: Set<string> }).hovered].sort());
-    // Starting over counts the card already under the pointer: it got its pointerover earlier.
-    const reset = (): Promise<void> =>
-      page.evaluate(() => {
-        const w = window as unknown as { hovered: Set<string> };
-        w.hovered.clear();
-        const under = document.querySelector('.dig-card:hover')?.getAttribute('data-card');
-        if (under) w.hovered.add(under);
-      });
-
-    await page.mouse.move(x, top);
-    await reset();
-    for (let y = top; y <= bottom; y += 3) await page.mouse.move(x, y);
-    expect(await hovered(), 'sweeping down').toEqual(ids);
-
-    await reset();
-    for (let y = bottom; y >= top; y -= 3) await page.mouse.move(x, y);
-    expect(await hovered(), 'sweeping up').toEqual(ids);
-  });
-}
-
-test('the pile that opens upward stays on the table, and its sentence stays off the middle', async ({ page }) => {
-  // From 900px high the "same" pile opens upward; lower than that every pile opens downward.
-  await page.setViewportSize({ width: 1366, height: 900 });
+test('a pile has one size: hovering it changes nothing, and nothing fans open', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/');
   await page.getByRole('button', { name: 'Try the demo library' }).click();
   await page.locator('.picker-row').nth(4).click();
-  const pile = page.locator('.dig-pile[data-pile="same"]');
-  await expect(pile).toHaveClass(/upward/);
-  await pile.locator('.dig-pile-head').hover();
-  await expect(pile).toHaveClass(/fanned/);
-  await expect(pile.locator('.dig-pile-why')).toBeVisible();
-  const counters = await page.locator('.dig-counters').boundingBox();
-  const eyebrow = await page.locator('.dig-eyebrow').boundingBox();
-  const why = await pile.locator('.dig-pile-why').boundingBox();
-  const tops = await pile.locator('.dig-card:not(.deep)').evaluateAll((els) => els.map((e) => e.getBoundingClientRect().top));
-  expect(counters && eyebrow && why).toBeTruthy();
-  expect(Math.min(...tops)).toBeGreaterThanOrEqual((counters?.y ?? 0) + (counters?.height ?? 0));
-  expect((why?.y ?? 0) + (why?.height ?? 0)).toBeLessThanOrEqual(eyebrow?.y ?? 0);
+  await page.waitForTimeout(600);
+  const before = await pileBoxes(page);
+  const cardsBefore = await page.locator('.dig-card').evaluateAll((cards) =>
+    cards.map((c) => c.getAttribute('style')),
+  );
+  for (const kind of ['down', 'same', 'up', 'relative', 'boost']) {
+    const pile = page.locator(`.dig-pile[data-pile="${kind}"]`);
+    await pile.locator('.dig-card.front').hover();
+    await page.waitForTimeout(150);
+    await pile.locator('.dig-pile-head').hover();
+    await page.waitForTimeout(150);
+    await expect(pile).not.toHaveClass(/fanned/);
+    expect(await pileBoxes(page), kind).toBe(before);
+  }
+  // No card moved, no line was drawn from the middle, and the old fan's sentence is not shown.
+  expect(await page.locator('.dig-card').evaluateAll((cards) => cards.map((c) => c.getAttribute('style')))).toEqual(cardsBefore);
+  await expect(page.locator('.dig-line, .dig-lines, .dig-deeper')).toHaveCount(0);
+  await expect(page.locator('.dig-pile-why')).toHaveCount(0);
 });
+
+test('keyboard focus on a pile does not open it, and the arrow keys flip in place', async ({ page }) => {
+  await importFixture(page);
+  await page.getByRole('button', { name: /Anchor/ }).first().click();
+  const pile = page.locator('.dig-pile[data-pile="same"]');
+  const before = await pileBoxes(page);
+  await page.keyboard.press('Tab');
+  await pile.focus();
+  await expect(pile).not.toHaveClass(/fanned/);
+  await expect(page.locator('.dig-panel')).toHaveCount(0);
+  await page.keyboard.press('ArrowDown');
+  await page.waitForTimeout(500);
+  expect(await pileBoxes(page)).toBe(before);
+  await expect(pile.locator('.dig-pile-pos')).toHaveText('2 / 3');
+  await page.keyboard.press('ArrowUp');
+  await expect(pile.locator('.dig-pile-pos')).toHaveText('1 / 3');
+});
+
+test('the counter on a pile says which card is in front and follows the flips', async ({ page }) => {
+  await importFixture(page);
+  await page.getByRole('button', { name: /Anchor/ }).first().click();
+  const pile = page.locator('.dig-pile[data-pile="same"]');
+  await expect(pile.locator('.dig-pile-pos')).toHaveText('1 / 3');
+  await pile.focus();
+  const titles: string[] = [await pile.locator('.dig-card.front .dig-card-title').innerText()];
+  for (const n of [2, 3, 1]) {
+    await page.keyboard.press('ArrowDown');
+    await expect(pile.locator('.dig-pile-pos')).toHaveText(`${n} / 3`);
+    titles.push(await pile.locator('.dig-card.front .dig-card-title').innerText());
+  }
+  // Three cards, one flip each: the fourth flip is the first card again.
+  expect(titles[3]).toBe(titles[0]);
+  expect(new Set(titles).size).toBe(3);
+  // A pile with one card has nothing to count past.
+  await expect(page.locator('.dig-pile[data-pile="up"] .dig-pile-pos')).toHaveText('1 / 1');
+});
+
+test('only the front card takes a click: the edges of the ones behind it do not', async ({ page }) => {
+  await importFixture(page);
+  await page.getByRole('button', { name: /Anchor/ }).first().click();
+  const behind = await page.locator('.dig-pile[data-pile="same"] .dig-card:not(.front)').evaluateAll((cards) =>
+    cards.map((c) => getComputedStyle(c).pointerEvents),
+  );
+  expect(behind.length).toBeGreaterThan(0);
+  expect(new Set(behind)).toEqual(new Set(['none']));
+  await expect(page.locator('.dig-pile[data-pile="same"] .dig-card.front')).toHaveCSS('pointer-events', 'auto');
+});
+
+test('the header opens the whole pile as a list, past the cap, with the rows of the track list', async ({ page }) => {
+  await importFixture(page);
+  await page.getByRole('button', { name: /Anchor/ }).first().click();
+  await page.getByLabel('Maximum per pile').fill('2');
+  const pile = page.locator('.dig-pile[data-pile="same"]');
+  await expect(pile.locator('.dig-pile-pos')).toHaveText('1 / 2');
+  await expect(pile.locator('.dig-pile-head')).toContainText('all 3');
+
+  await pile.locator('.dig-pile-head').click();
+  const panel = page.locator('.dig-panel');
+  await expect(panel).toBeVisible();
+  await expect(panel).toHaveAttribute('data-pile', 'same');
+  // All three, though the table holds two: in tempo first, the same rows as the list on the left.
+  await expect(panel.locator('.picker-row')).toHaveCount(3);
+  await expect(panel.locator('.picker-row-title').first()).toContainText('Same One');
+  await expect(panel.locator('.picker-row .kg').first()).toBeVisible();
+  await expect(panel.locator('.picker-row-note').first()).toHaveText(/pitch -1\.5%|same tempo/);
+  await expect(panel.locator('.picker-row-note').last()).toHaveText('beyond ±10%');
+  await expect(page.locator('.dig-pile-head[aria-expanded="true"]')).toHaveCount(1);
+
+  // A press on a counter is a press outside the panel, so it closes it; opened again, the list is
+  // narrowed the way the table is.
+  await page.getByRole('button', { name: /in tempo/ }).first().click();
+  await expect(panel).toHaveCount(0);
+  await pile.locator('.dig-pile-head').click();
+  await expect(page.locator('.dig-panel .picker-row')).toHaveCount(2);
+});
+
+test('a click on a row of the panel makes it the new middle, and closes the panel', async ({ page }) => {
+  await importFixture(page);
+  await page.getByRole('button', { name: /Anchor/ }).first().click();
+  await page.locator('.dig-pile[data-pile="same"] .dig-pile-head').click();
+  const row = page.locator('.dig-panel .picker-row').nth(1);
+  const title = await row.locator('.picker-row-title').evaluate((el) => el.childNodes[0]?.textContent ?? '');
+  await row.click();
+  await expect(page.locator('.dig-centre-title')).toHaveText(title.trim());
+  await expect(page.locator('.dig-panel')).toHaveCount(0);
+  await expect(page.locator('.dig-crumb')).toHaveCount(2);
+});
+
+test('the front card still makes a new middle, with the panel open or not', async ({ page }) => {
+  await importFixture(page);
+  await page.getByRole('button', { name: /Anchor/ }).first().click();
+  await page.locator('.dig-pile[data-pile="down"] .dig-pile-head').click();
+  const next = await page.locator('.dig-pile[data-pile="up"] .dig-card.front .dig-card-title').innerText();
+  await page.locator('.dig-pile[data-pile="up"] .dig-card.front').click();
+  await expect(page.locator('.dig-centre-title')).toHaveText(next);
+  await expect(page.locator('.dig-panel')).toHaveCount(0);
+});
+
+test('one panel at a time, and Esc, the close button and a press outside all close it', async ({ page }) => {
+  await importFixture(page);
+  await page.getByRole('button', { name: /Anchor/ }).first().click();
+  const head = (kind: string) => page.locator(`.dig-pile[data-pile="${kind}"] .dig-pile-head`);
+
+  await head('same').click();
+  await head('down').click();
+  await expect(page.locator('.dig-panel')).toHaveCount(1);
+  await expect(page.locator('.dig-panel')).toHaveAttribute('data-pile', 'down');
+
+  // The same header again closes it.
+  await head('down').click();
+  await expect(page.locator('.dig-panel')).toHaveCount(0);
+
+  await head('down').click();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.dig-panel')).toHaveCount(0);
+  await expect(head('down')).toBeFocused();
+
+  await head('up').click();
+  await page.getByRole('button', { name: 'Close the list' }).click();
+  await expect(page.locator('.dig-panel')).toHaveCount(0);
+
+  await head('boost').click();
+  await page.locator('.dig-counters').click({ position: { x: 4, y: 4 } });
+  await expect(page.locator('.dig-panel')).toHaveCount(0);
+});
+
+test('Enter on the header opens the list and does not dig into the front card', async ({ page }) => {
+  await importFixture(page);
+  await page.getByRole('button', { name: /Anchor/ }).first().click();
+  await page.locator('.dig-pile[data-pile="same"] .dig-pile-head').focus();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('.dig-panel')).toBeVisible();
+  await expect(page.locator('.dig-centre-title')).toHaveText('Anchor');
+});
+
+test('twenty small wheel events over a pile flip at most one card, and one notch flips exactly one', async ({ page }) => {
+  await importFixture(page);
+  await page.getByRole('button', { name: /Anchor/ }).first().click();
+  const pile = page.locator('.dig-pile[data-pile="same"]');
+  const box = (await pile.locator('.dig-card.front').boundingBox()) as { x: number; y: number; width: number; height: number };
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  const before = await pileBoxes(page);
+  for (let i = 0; i < 20; i++) await page.mouse.wheel(0, 4);
+  await page.waitForTimeout(500);
+  await expect(pile.locator('.dig-pile-pos')).toHaveText('1 / 3');
+  await page.mouse.wheel(0, 100);
+  await expect(pile.locator('.dig-pile-pos')).toHaveText('2 / 3');
+  await page.waitForTimeout(400);
+  await page.mouse.wheel(0, 100);
+  await expect(pile.locator('.dig-pile-pos')).toHaveText('3 / 3');
+  expect(await pileBoxes(page)).toBe(before);
+});
+
+/**
+ * Dig always fits the window it is in: the table is a grid that takes the height that is left, the
+ * first-run tip is an overlay and takes no row, and the page does not scroll. With the tip open and
+ * closed, with a pile's list open, and with the legend open.
+ */
+for (const [width, height] of [
+  [1920, 950],
+  [1920, 1080],
+  [1366, 768],
+  [1440, 900],
+] as const) {
+  test(`Dig fits ${width}x${height} without a scroll, with the tip open and closed`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Try the demo library' }).click();
+    await page.locator('.picker-row').nth(4).click();
+    await expect(page.locator('.dig-tip')).toBeVisible();
+    const overflow = (): Promise<number> => page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight);
+    expect(await overflow(), 'tip open').toBeLessThanOrEqual(0);
+
+    // The tip lies over the table: it takes no row of the layout.
+    await page.waitForTimeout(400);
+    const tip = (await page.locator('.dig-tip').boundingBox()) as { y: number; height: number };
+    const stage = (await page.locator('.dig-stage').boundingBox()) as { y: number; height: number };
+    expect(tip.y).toBeGreaterThanOrEqual(stage.y);
+    expect(tip.y + tip.height).toBeLessThanOrEqual(stage.y + stage.height + 1);
+
+    // Every pile is wholly on screen.
+    for (const p of await pilesInView(page)) {
+      expect(p.top, `${p.kind} top`).toBeGreaterThanOrEqual(0);
+      expect(p.bottom, `${p.kind} bottom`).toBeLessThanOrEqual(height);
+    }
+
+    await page.getByRole('button', { name: 'Hide the tips' }).click();
+    await expect(page.locator('.dig-tip')).toHaveCount(0);
+    expect(await overflow(), 'tip closed').toBeLessThanOrEqual(0);
+
+    await page.locator('.dig-pile[data-pile="same"] .dig-pile-head').click();
+    await expect(page.locator('.dig-panel')).toBeVisible();
+    expect(await overflow(), 'list open').toBeLessThanOrEqual(0);
+    await page.keyboard.press('Escape');
+
+    await page.getByRole('button', { name: 'Legend', exact: true }).click();
+    await expect(page.locator('.legend-card')).toBeVisible();
+    expect(await overflow(), 'legend open').toBeLessThanOrEqual(0);
+  });
+}
 
 /** Where the head and the front card of every pile sit, against the viewport, with no scroll. */
 async function pilesInView(page: Page): Promise<{ kind: string; top: number; bottom: number }[]> {
@@ -378,45 +509,19 @@ async function pilesInView(page: Page): Promise<{ kind: string; top: number; bot
   );
 }
 
-test('on a 1366x768 laptop all five piles are in view without a scroll, all three hints open', async ({ page }) => {
-  await page.setViewportSize({ width: 1366, height: 768 });
+test('the table shrinks with a low window instead of pushing the page, down to its own floor', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 700 });
   await page.goto('/');
   await page.getByRole('button', { name: 'Try the demo library' }).click();
   await page.locator('.picker-row').nth(4).click();
-  await page.getByRole('button', { name: /Show the three hints/ }).click();
-  await expect(page.locator('.dig-hint')).toHaveCount(3);
-  await page.mouse.move(2, 2);
-
-  expect(await page.evaluate(() => window.scrollY)).toBe(0);
-  const piles = await pilesInView(page);
-  expect(piles.map((p) => p.kind).sort()).toEqual(['boost', 'down', 'relative', 'same', 'up']);
-  for (const p of piles) {
-    expect(p.top, `${p.kind} top`).toBeGreaterThanOrEqual(0);
-    expect(p.bottom, `${p.kind} bottom`).toBeLessThanOrEqual(768);
-  }
-  // There is no room under the bottom row or above the table here: "same" still opens upward, over the
-  // counters and never over the middle, and the bottom row opens upward into the empty cells beside it.
-  for (const kind of ['same', 'relative', 'boost']) await expect(page.locator(`.dig-pile[data-pile="${kind}"]`)).toHaveClass(/upward/);
-  for (const kind of ['up', 'down']) await expect(page.locator(`.dig-pile[data-pile="${kind}"]`)).not.toHaveClass(/upward/);
-});
-
-test('a fan in the bottom row stays on the table, above the footer', async ({ page }) => {
-  await page.setViewportSize({ width: 1366, height: 900 });
-  await page.goto('/');
-  await page.getByRole('button', { name: 'Try the demo library' }).click();
-  await page.locator('.picker-row').nth(4).click();
-  for (const kind of ['relative', 'boost']) {
-    const pile = page.locator(`.dig-pile[data-pile="${kind}"]`);
-    await pile.locator('.dig-pile-head').hover();
-    await expect(pile).toHaveClass(/fanned/);
-    await page.waitForTimeout(500);
-    const lowest = await pile
-      .locator('.dig-card:not(.deep) .dig-card-in, .dig-deeper')
-      .evaluateAll((els) => Math.max(...els.map((e) => e.getBoundingClientRect().bottom + window.scrollY)));
-    const footer = await page.locator('footer').evaluate((f) => f.getBoundingClientRect().top + window.scrollY);
-    expect(lowest, kind).toBeLessThanOrEqual(footer);
-    await page.mouse.move(2, 2);
-  }
+  const tall = await page.locator('.dig-card.front').first().evaluate((c) => c.getBoundingClientRect().height);
+  await page.setViewportSize({ width: 1366, height: 1100 });
+  await page.waitForTimeout(200);
+  const taller = await page.locator('.dig-card.front').first().evaluate((c) => c.getBoundingClientRect().height);
+  // The cards take the height there is: never less than 60px, never more than 84px.
+  expect(tall).toBeGreaterThanOrEqual(60);
+  expect(taller).toBeLessThanOrEqual(84);
+  expect(taller).toBeGreaterThanOrEqual(tall);
 });
 
 test('the mark in every kind pill stays inside its circle', async ({ page }) => {
@@ -442,8 +547,12 @@ test('the mark in every kind pill stays inside its circle', async ({ page }) => 
   expect(reset.line).toBe(reset.ink);
 });
 
-test('the trail survives a look at another tab, and "?" always brings back all three hints', async ({ page }) => {
+test('the first-run tips come one at a time over the table, and "?" brings them back', async ({ page }) => {
   await importFixture(page);
+  await expect(page.locator('.dig-tip')).toHaveCount(1);
+  await expect(page.locator('.dig-tip-n')).toHaveText('1 / 3');
+  // The tip lies over the table: the page layout has no tip row.
+  await expect(page.locator('.dig-hints, .dig-hint')).toHaveCount(0);
   await page.getByRole('button', { name: /Anchor/ }).first().click();
   await page.locator('.dig-pile[data-pile="up"] .dig-card.front').click();
   await expect(page.locator('.dig-crumb')).toHaveCount(2);
@@ -453,11 +562,29 @@ test('the trail survives a look at another tab, and "?" always brings back all t
   await expect(page.locator('.dig-crumb')).toHaveCount(2);
   await expect(page.locator('.dig-centre-title')).toHaveText('Up One');
 
+  // Hidden for good, then one tap on "?" shows tip 1 of 3 again, and Next walks through them.
+  await page.getByRole('button', { name: 'Hide the tips' }).click();
+  await expect(page.locator('.dig-tip')).toHaveCount(0);
   const help = page.getByRole('button', { name: /Show the three hints/ });
   await help.click();
-  await expect(page.locator('.dig-hint')).toHaveCount(3);
-  await help.click();
-  await expect(page.locator('.dig-hint')).toHaveCount(3);
+  await expect(page.locator('.dig-tip')).toHaveCount(1);
+  await expect(page.locator('.dig-tip-n')).toHaveText('1 / 3');
+  await page.getByRole('button', { name: 'Next' }).click();
+  await expect(page.locator('.dig-tip-n')).toHaveText('2 / 3');
+  await page.getByRole('button', { name: 'Next' }).click();
+  await expect(page.locator('.dig-tip-n')).toHaveText('3 / 3');
+  await expect(page.getByRole('button', { name: 'Next' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Hide the tips' }).click();
+  await expect(page.locator('.dig-tip')).toHaveCount(0);
+});
+
+test('tips hidden for good stay hidden after a reload', async ({ page }) => {
+  await importFixture(page);
+  await page.getByRole('button', { name: 'Hide the tips' }).click();
+  await page.reload();
+  await expect(page.locator('.dig-stage')).toBeVisible();
+  await page.getByRole('button', { name: /Anchor/ }).first().click();
+  await expect(page.locator('.dig-tip')).toHaveCount(0);
 });
 
 test.describe('on a phone, with a finger', () => {
@@ -485,15 +612,38 @@ test.describe('on a phone, with a finger', () => {
     await expect(page.locator('.dig-centre-title')).toHaveText(front);
   });
 
-  test('a tap on the header fans the pile open, and the next tap closes it', async ({ page }) => {
+  test('a tap on the header opens the pile as a sheet from the bottom, and a tap outside closes it', async ({ page }) => {
     await importFixture(page);
     await page.getByRole('button', { name: /Anchor/ }).first().tap();
     const pile = page.locator('.dig-pile').first();
     await pile.locator('.dig-pile-head').scrollIntoViewIfNeeded();
     await tapCentreOf(page, '.dig-pile .dig-pile-head');
-    await expect(pile).toHaveClass(/fanned/);
-    await tapCentreOf(page, '.dig-pile .dig-pile-head');
-    await expect(pile).not.toHaveClass(/fanned/);
+    const sheet = page.locator('.dig-panel');
+    await expect(sheet).toBeVisible();
+    await page.waitForTimeout(400);
+    const box = (await sheet.boundingBox()) as { x: number; y: number; width: number; height: number };
+    // A sheet from the bottom: the full width of the phone, its lower edge on the bottom of the screen.
+    expect(box.x).toBe(0);
+    expect(box.width).toBe(390);
+    expect(Math.round(box.y + box.height)).toBe(844);
+    // Every control in it is a thumb's size.
+    for (const target of ['.dig-panel-close', '.dig-panel .picker-row']) {
+      const size = (await page.locator(target).first().boundingBox()) as { width: number; height: number };
+      expect(size.height, target).toBeGreaterThanOrEqual(44);
+    }
+    await page.touchscreen.tap(195, 40);
+    await expect(sheet).toHaveCount(0);
+  });
+
+  test('a row of the sheet becomes the new middle', async ({ page }) => {
+    await importFixture(page);
+    await page.getByRole('button', { name: /Anchor/ }).first().tap();
+    await page.locator('.dig-pile .dig-pile-head').first().tap();
+    const row = page.locator('.dig-panel .picker-row').first();
+    const title = await row.locator('.picker-row-title').evaluate((el) => el.childNodes[0]?.textContent ?? '');
+    await row.tap();
+    await expect(page.locator('.dig-centre-title')).toHaveText(title.trim());
+    await expect(page.locator('.dig-panel')).toHaveCount(0);
   });
 
   test('every control a thumb can reach is at least 44px in both directions, on every tab', async ({ page }) => {
@@ -525,10 +675,16 @@ test.describe('on a phone, with a finger', () => {
   test('the hints speak of tapping and dragging, not of hover or arrow keys', async ({ page }) => {
     await importFixture(page);
     await page.getByRole('button', { name: /Show the three hints/ }).tap();
-    const text = (await page.locator('.dig-hints').innerText()).toLowerCase();
+    let text = '';
+    for (let i = 0; i < 3; i++) {
+      text += `${await page.locator('.dig-tip').innerText()}\n`;
+      if (i < 2) await page.getByRole('button', { name: 'Next' }).tap();
+    }
+    text = text.toLowerCase();
     expect(text).toContain('tap');
     expect(text).not.toContain('hover');
     expect(text).not.toContain('arrow');
     expect(text).not.toContain('backspace');
+    expect(text).not.toContain('fan');
   });
 });

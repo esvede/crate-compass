@@ -10,15 +10,17 @@ one out, and it becomes the new middle. Everything runs in your browser: nothing
 
 - **Dig.** One track in the middle, five piles around it: same key, +1 up, +2 boost, relative, -1 down, each on the spot
   of its jump around the wheel. Every pile says in one sentence what that jump does, and counts how many of its tracks
-  are in tempo. Scroll, drag or arrow through a pile to flip the front card to the back; hover it (or tap its header on
-  a phone) to fan it open and read what is behind. Click a card and it flies to the middle. The trail at the top is
+  are in tempo. Scroll, drag or arrow through a pile to flip the front card to the back, with a counter ("3 / 8") on the pile;
+  click its header to open the whole pile as a list next to the table (a sheet from the bottom on a phone). Click the
+  front card, or a row of the list, and it flies to the middle. The table always fits the window. The trail at the top is
   one line: the last five steps, each with its key mark, and the older ones behind a "+N" chip that jumps back to
   any step. A track picked from the list starts a new trail. Every card says, in one line, how much pitch it needs on
   your fader.
 - **One app, one track list.** Dig, Key wheel and Set builder share the track list on the left: search, a Samples
   switch, and every row with its key mark, its BPM and the colour of the pile it would land in. What a click does is
   the only difference: dig from the track, select it for the wheel, or add it to the set. Every screen fills the
-  window and scrolls only inside its own list.
+  window and scrolls only inside its own list. A legend button at the bottom right of every tab explains every colour
+  and mark.
 - **Your own settings**, remembered: which jumps you want to see, how deep a pile goes, and whether you play without
   key lock. In tempo means your pitch fader reaches it, on the range you pick in the header. The three counters at the top (matches, in tempo, off tempo) double as a
   quick filter.
@@ -36,13 +38,13 @@ one out, and it becomes the new middle. Everything runs in your browser: nothing
   sits on.
 - **Light and dark**, following your system until you pick one, and then remembering your pick.
 
-| Dig, one pile fanned open | Library | Key wheel |
+| Dig, one pile open as a list | The legend | Key wheel |
 | --- | --- | --- |
-| ![A fanned pile](docs/screenshots/dig-fan.png) | ![Library view](docs/screenshots/library.png) | ![Key wheel](docs/screenshots/wheel.png) |
+| ![A pile as a list](docs/screenshots/dig-pile.png) | ![The legend](docs/screenshots/legend.png) | ![Key wheel](docs/screenshots/wheel.png) |
 
-| Set builder | Records |
-| --- | --- |
-| ![Set builder](docs/screenshots/set.png) | ![Records view](docs/screenshots/records.png) |
+| Library | Set builder | Records |
+| --- | --- | --- |
+| ![Library view](docs/screenshots/library.png) | ![Set builder](docs/screenshots/set.png) | ![Records view](docs/screenshots/records.png) |
 
 ## Getting your library out, in about 30 seconds
 

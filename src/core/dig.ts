@@ -164,6 +164,21 @@ export interface Pile {
   hidden: number;
 }
 
+/** What the tempo counter lets through: the ones in tempo first, then the ones off tempo. */
+function pickCards(inTempo: DigCard[], offTempo: DigCard[], filter: TempoFilter): DigCard[] {
+  if (filter === 'in') return inTempo;
+  if (filter === 'off') return offTempo;
+  return inTempo.concat(offTempo);
+}
+
+/**
+ * Every card of a pile, in the order of the table: what the tempo counter lets through, the ones in
+ * tempo first. The table shows the first few of these (the cap of the pile); the panel shows them all.
+ */
+export function pileCards(pile: Pile, filter: TempoFilter): DigCard[] {
+  return pickCards(pile.inTempo, pile.offTempo, filter);
+}
+
 function byTempoThenTitle(a: DigCard, b: DigCard): number {
   const da = a.tempo.pitch === null ? 999 : Math.abs(a.tempo.pitch);
   const db = b.tempo.pitch === null ? 999 : Math.abs(b.tempo.pitch);
@@ -194,7 +209,7 @@ export function buildPiles(current: Track | null, tracks: readonly Track[], opti
     const all = (buckets.get(kind.id) as DigCard[]).sort(byTempoThenTitle);
     const inTempo = all.filter((c) => isInTempo(c.tempo));
     const offTempo = all.filter((c) => !isInTempo(c.tempo));
-    const picked = options.tempoFilter === 'in' ? inTempo : options.tempoFilter === 'off' ? offTempo : inTempo.concat(offTempo);
+    const picked = pickCards(inTempo, offTempo, options.tempoFilter);
     const cap = options.maxPerPile >= ALL_PER_PILE ? picked.length : options.maxPerPile;
     return {
       kind,

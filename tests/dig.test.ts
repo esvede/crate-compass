@@ -7,6 +7,7 @@ import {
   isSampleTrack,
   JUMP_KINDS,
   jumpKind,
+  pileCards,
   tempoFit,
 } from '../src/core/dig';
 import type { DigOptions } from '../src/core/dig';
@@ -158,6 +159,15 @@ describe('the piles around one track', () => {
     expect(inOnly?.shown.map((c) => c.track.id)).toEqual(['same-in', 'same-in-2']);
     const offOnly = buildPiles(current, library, options({ tempoFilter: 'off' })).find((p) => p.kind.id === 'same');
     expect(offOnly?.shown.map((c) => c.track.id)).toEqual(['same-off']);
+  });
+
+  it('lists every card of a pile for the panel, past the cap, in the order of the table', () => {
+    const capped = buildPiles(current, library, options({ maxPerPile: 2 })).find((p) => p.kind.id === 'same');
+    expect(capped?.shown).toHaveLength(2);
+    // The panel is not held to the cap: in tempo first, then off tempo, as on the table.
+    expect(pileCards(capped as NonNullable<typeof capped>, 'all').map((c) => c.track.id)).toEqual(['same-in', 'same-in-2', 'same-off']);
+    expect(pileCards(capped as NonNullable<typeof capped>, 'in').map((c) => c.track.id)).toEqual(['same-in', 'same-in-2']);
+    expect(pileCards(capped as NonNullable<typeof capped>, 'off').map((c) => c.track.id)).toEqual(['same-off']);
   });
 
   it('gives every pile its key, and empty piles, when the current track has no key', () => {

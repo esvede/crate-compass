@@ -111,7 +111,11 @@ export function TrackPicker(props: {
   );
 }
 
-function pickerRow(props: {
+/**
+ * One row of a track list: the key mark, the BPM and, when the track falls in a pile, its tag in the colour of
+ * that pile. The pile panel on the Dig screen draws the same row, with the tempo line as a note.
+ */
+export function pickerRow(props: {
   track: Track;
   notation: KeyNotation;
   current: boolean;
@@ -119,7 +123,9 @@ function pickerRow(props: {
   uncovered: boolean;
   count: number;
   adding: boolean;
-  onPick: () => void;
+  /** A short line after the artist, in the colour of the pile: the tempo line in the pile panel. */
+  note?: string;
+  onPick: (row: HTMLElement) => void;
 }): JSX.Element {
   const { track, kind } = props;
   const classes = ['picker-row'];
@@ -141,7 +147,7 @@ function pickerRow(props: {
             }
           : undefined
       }
-      onClick={props.onPick}
+      onClick={(e) => props.onPick(e.currentTarget as HTMLElement)}
     >
       <span class="picker-row-main">
         <span class="ellipsis picker-row-title">
@@ -150,7 +156,15 @@ function pickerRow(props: {
           {props.count > 0 && <span class="num picker-row-count" title="Already in the set">{`x${props.count}`}</span>}
           {props.uncovered && !props.current && <span class="picker-row-dot" title="uncovered" />}
         </span>
-        <span class="ellipsis muted picker-row-artist">{track.artist}</span>
+        <span class="ellipsis muted picker-row-artist">
+          {track.artist}
+          {props.note !== undefined && (
+            <>
+              {track.artist === '' ? '' : ' - '}
+              <span class="picker-row-note">{props.note}</span>
+            </>
+          )}
+        </span>
       </span>
       <span class="num picker-row-bpm">{track.bpm ?? '-'}</span>
       <span class="picker-row-key">

@@ -12,11 +12,14 @@ import { DigView, newDigSession } from './DigView';
 import type { DigSession } from './DigView';
 import { Key } from './Key';
 import { KeyWheelView } from './KeyWheelView';
+import { Legend } from './Legend';
 import { LibraryView } from './LibraryView';
 import { EMPTY_PICKER_FILTER } from './pickerList';
 import type { PickerFilter } from './pickerList';
 import { RecordView } from './RecordView';
 import { SetBuilderView } from './SetBuilderView';
+import { TABS } from './tabs';
+import type { Tab } from './tabs';
 import { applyTheme, loadTheme, saveTheme, systemTheme } from './theme';
 import type { Theme } from './theme';
 
@@ -29,17 +32,6 @@ const FORMAT_NAMES: Record<Library['report']['format'], string> = {
   m3u: 'M3U playlist',
   demo: 'Demo library',
 };
-
-type Tab = 'dig' | 'library' | 'records' | 'wheel' | 'set' | 'report';
-
-const TABS: { id: Tab; label: string }[] = [
-  { id: 'dig', label: 'Dig' },
-  { id: 'library', label: 'Library' },
-  { id: 'records', label: 'Records' },
-  { id: 'wheel', label: 'Key wheel' },
-  { id: 'set', label: 'Set builder' },
-  { id: 'report', label: 'Report' },
-];
 
 function newSet(): DjSet {
   return { id: newId(), name: 'My set', items: [] };
@@ -242,6 +234,7 @@ export function Workspace(props: { library: Library; onReset: () => void; onLibr
         )}
       </div>
       <PrintList library={library} set={set} notation={notation} />
+      <Legend pitchRange={pitchRange} />
     </div>
   );
 }

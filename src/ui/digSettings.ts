@@ -50,3 +50,23 @@ export function saveDigSettings(settings: DigSettings): void {
     // Nothing to do: the screen works, it just will not remember.
   }
 }
+
+/** Whether the DJ hid the first-run tips for good. They stay one tap away behind the "?" button. */
+export const TIPS_KEY = 'crate-compass.tips';
+
+export function loadTipsHidden(): boolean {
+  try {
+    return globalThis.localStorage?.getItem(TIPS_KEY) === 'hidden';
+  } catch {
+    return false;
+  }
+}
+
+export function saveTipsHidden(hidden: boolean): void {
+  try {
+    if (hidden) globalThis.localStorage?.setItem(TIPS_KEY, 'hidden');
+    else globalThis.localStorage?.removeItem(TIPS_KEY);
+  } catch {
+    // The tips come back next visit; nothing breaks.
+  }
+}
