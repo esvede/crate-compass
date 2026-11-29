@@ -4,6 +4,39 @@ All notable changes to Crate Compass.
 
 ## Unreleased
 
+Work towards 0.10.0: one app, built from the same parts on every tab.
+
+- **One page frame for every tab.** The app fills the window exactly (header, tabs, work area, footer), on 100dvh. The
+  work area takes whatever is left, and the page scrolls only when a tab really needs more than that: no guessed
+  heights. A phone keeps normal page scrolling.
+- **No default scrollbars inside boxes.** Where a list scrolls inside its box it has a thin scrollbar in the colours of
+  the page, and no list scrolls sideways: long titles are cut with an ellipsis.
+- **One track list, on the left of Dig, Key wheel and Set builder.** Search, the Samples switch, the count, and rows with
+  the key mark, BPM, and the tag and colour of the pile a track falls in, measured from the selected track. A click digs
+  on Dig, selects the track on the Key wheel and adds it on the Set builder (also with the + on the row, or by dragging
+  the row into the set). What is typed in the list stays when the tab changes.
+- **The selected track is always clear.** The Key wheel and the Set builder open with the same block as the middle of
+  the Dig table: the key at the one focal size, then title, artist, BPM and genre, sliding in when the selection changes.
+- **Key wheel.** The boxes that stayed on the wheel are gone: a hovered or selected segment fills and glows in the colour
+  of its jump from the selected track and lifts slightly, and clears when the pointer leaves. The ring around the
+  selected key glides to the next one, the centre fades in, and the list of a key fades in when it is chosen. The tracks
+  of a key are cards with the key mark, BPM, artist on its own line and the tempo line ("same tempo", "pitch +2.1%") in
+  the colour of the jump. All motion is off under reduced motion.
+- **Set builder.** Added tracks slide into place and a reorder animates. The jump between two tracks has the mark, colour
+  and name of the Dig pile it would be (a fit that needs a pitch change and a clash have marks of their own) with the
+  score and the reasons, the selected track is marked, a dragged track shows where it will land, and the energy curve is
+  drawn again as the set changes. Keyboard reordering is unchanged.
+- **Dig: the wheel on a pile.** The wheel's deltas are added up and one card flips per notch of about 100px, with a short
+  pause after each flip, so a trackpad or a smooth-scrolling mouse no longer races through the pile. A mouse that
+  scrolls by lines or pages flips one card per event.
+- **Dig: a fanned pile never covers the middle or another pile.** On a low screen the "same" pile fans upward, over the
+  counters, instead of down over the middle track, and the two piles of the bottom row fan upward into the empty cells
+  beside the middle, which lets the whole table fit a 1366x768 screen without scrolling.
+- **Dig: the trail is one line.** The last five steps are chips of one width, each with the key mark in the colour of the
+  jump into it and the title cut with an ellipsis; the current track is the last chip and marked. Older steps fold into a
+  "+N" chip that opens a list, and a click there jumps back. A track picked from the list starts a new trail, a card
+  of a pile extends it, and the same track twice in a row is no step.
+
 - Works when served over plain http (a LAN, a private network): ids for a library and a set no longer need
   `crypto.randomUUID`, which a browser only offers on https or localhost. Before, the demo and every import stopped
   with an error there.

@@ -50,14 +50,14 @@ test('the key wheel selects a segment with Enter and with Space, without scrolli
   const segment = page.locator('.wheel-segment:not(.empty)').first();
   await segment.focus();
   await page.keyboard.press('Enter');
-  await expect(page.locator('.wheel-zoom')).toBeVisible();
+  await expect(page.locator('.key-list')).toBeVisible();
   await page.keyboard.press('Enter');
-  await expect(page.locator('.wheel-zoom')).toBeHidden();
+  await expect(page.locator('.key-list')).toBeHidden();
 
   const scrollBefore = await page.evaluate(() => window.scrollY);
   await segment.focus();
   await page.keyboard.press(' ');
-  await expect(page.locator('.wheel-zoom')).toBeVisible();
+  await expect(page.locator('.key-list')).toBeVisible();
   const scrollAfter = await page.evaluate(() => window.scrollY);
   expect(scrollAfter).toBe(scrollBefore);
 });

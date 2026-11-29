@@ -207,3 +207,41 @@ export function buildPiles(current: Track | null, tracks: readonly Track[], opti
     };
   });
 }
+
+/**
+ * The pile a key falls in when it is played after another: the jump from `from` to `to` in the
+ * terms of the five piles, or null when either has no key or the two do not relate that way.
+ */
+export function kindBetween(from: KeyCode | undefined, to: KeyCode | undefined): JumpKind | null {
+  if (!from || !to) return null;
+  const relation = keyRelation(from, to);
+  const id = relation ? kindForRelation(relation.type) : null;
+  return id === null ? null : jumpKind(id);
+}
+
+/**
+ * For a reference track, the pile every other track would land in: the colour and label a row of
+ * the shared track list carries on every tab. One pass, the same rules as the piles themselves.
+ */
+export function fitIndex(from: Track | null, tracks: readonly Track[], range: number): Map<string, JumpKind> {
+  const index = new Map<string, JumpKind>();
+  if (!from?.key) return index;
+  const piles = buildPiles(from, tracks, { kinds: ALL_KIND_IDS, range, maxPerPile: ALL_PER_PILE, tempoFilter: 'all' });
+  for (const pile of piles) for (const card of pile.all) index.set(card.track.id, pile.kind);
+  return index;
+}
+
+/**
+ * The jump a set transition makes, in the terms of the piles: its kind when the keys relate as one
+ * of the five, `null` for the other relations (a diagonal, a parallel key), and `pitched` when the
+ * transition only works with a pitch change.
+ */
+export function transitionKind(match: { key: { type: KeyRelationType } | null; pitchTip: unknown } | null): {
+  kind: JumpKind | null;
+  pitched: boolean;
+} {
+  if (!match) return { kind: null, pitched: false };
+  if (!match.key) return { kind: null, pitched: match.pitchTip !== null };
+  const id = kindForRelation(match.key.type);
+  return { kind: id === null ? null : jumpKind(id), pitched: false };
+}

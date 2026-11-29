@@ -177,20 +177,27 @@ body {
   font-feature-settings: 'tnum' 1;
 }
 
+/* The page frame: header, tabs, work area and footer fill the window exactly. The work area takes
+   whatever the others leave (flex: 1), and the page scrolls only when the work area really needs
+   more than that. No screen guesses a height. */
 main {
   max-width: 1760px;
   width: 100%;
   margin: 0 auto;
-  padding: var(--space-3) var(--space-3) var(--space-4);
+  padding: var(--space-2) var(--space-3) 4px;
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
 }
 
 h1 {
-  display: inline-block;
+  align-self: flex-start;
   font-size: 14px;
   font-weight: 800;
   letter-spacing: 0.04em;
   text-transform: uppercase;
-  margin: 0 0 var(--space-2);
+  margin: 0 0 var(--space-1);
 }
 
 h2 {
@@ -481,11 +488,11 @@ ul {
 }
 
 footer {
-  margin-top: var(--space-3);
+  margin-top: 6px;
   font-size: 0.8125rem;
   color: var(--ink-2);
   border-top: 1px solid var(--line);
-  padding-top: var(--space-2);
+  padding: 4px 0;
 }
 
 /* Importing state */
@@ -524,6 +531,10 @@ footer {
 
 .workspace {
   max-width: 100%;
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
 }
 
 .tabs {
@@ -532,8 +543,21 @@ footer {
   align-items: center;
   gap: var(--space-3);
   border-bottom: 1px solid var(--ink);
-  margin-bottom: var(--space-3);
+  margin-bottom: var(--space-2);
   padding-bottom: 0;
+}
+
+/* The work area of every tab. Whatever the tab puts in it grows to fill it. */
+.panel {
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  outline: none;
+}
+
+.panel > section {
+  flex: 1 0 auto;
 }
 
 .tab {
@@ -706,10 +730,19 @@ button.grid-row:focus-visible {
   white-space: nowrap;
 }
 
-.virtual-list {
-  height: 480px;
-  overflow-y: auto;
+/* A box that takes the height its parent has left and asks for none of its own. What is inside it
+   (a virtual list of any length) is placed absolutely, so it never pushes the box or the page. */
+.fill {
   position: relative;
+  flex: 1 1 0;
+  min-height: var(--fill-min, 240px);
+}
+
+.virtual-list {
+  position: absolute;
+  inset: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
 }
 
 .virtual-spacer {
@@ -741,47 +774,94 @@ button.grid-row:focus-visible {
 /* Key wheel */
 
 .wheel-body {
+  flex: 1 1 0;
+  min-height: 360px;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 464px;
+  grid-template-columns: minmax(0, 1fr) minmax(300px, 400px);
   gap: var(--space-3);
-  align-items: start;
-}
-
-@media (max-width: 860px) {
-  .wheel-body {
-    grid-template-columns: 1fr;
-  }
 }
 
 .wheel-view .wheel {
   margin: 0;
-  display: grid;
-  gap: var(--space-2);
-  justify-items: center;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+/* The wheel is as big as the room allows: the svg fills a box that takes the height that is left. */
+.wheel-stage {
+  position: relative;
+  flex: 1 1 0;
+  min-height: 300px;
 }
 
 .wheel-svg {
+  position: absolute;
+  inset: 0;
   display: block;
   width: 100%;
-  max-width: 460px;
-  height: auto;
+  height: 100%;
+  overflow: visible;
 }
 
+/* A segment is its own hover and selection: it fills in the colour of its jump from the selected
+   track, glows and lifts a little outward. There is no box round it: the focus ring of a path is its
+   bounding rectangle, so the browser outline is off and the focus shows on the segment itself. */
 .wheel-segment {
+  --kind-colour: var(--focus);
+  fill: transparent;
+  stroke: transparent;
+  stroke-width: 1.5;
   cursor: pointer;
+  outline: none;
+  -webkit-tap-highlight-color: transparent;
+  transform-origin: 210px 210px;
+  transition:
+    fill 0.18s ease,
+    stroke 0.18s ease,
+    transform 0.24s cubic-bezier(0.2, 0.8, 0.2, 1),
+    filter 0.24s ease;
+}
+
+.wheel-segment[data-kind='same'] {
+  --kind-colour: var(--kind-same);
+}
+.wheel-segment[data-kind='up'] {
+  --kind-colour: var(--kind-up);
+}
+.wheel-segment[data-kind='boost'] {
+  --kind-colour: var(--kind-boost);
+}
+.wheel-segment[data-kind='relative'] {
+  --kind-colour: var(--kind-relative);
+}
+.wheel-segment[data-kind='down'] {
+  --kind-colour: var(--kind-down);
 }
 
 .wheel-segment.empty {
   cursor: default;
 }
 
-.wheel-segment:hover {
-  fill: var(--bg-3);
+.wheel-segment:not(.empty):hover,
+.wheel-segment.lit {
+  fill: color-mix(in oklab, var(--kind-colour) 20%, transparent);
+  stroke: var(--kind-colour);
+  transform: scale(1.035);
+  filter: drop-shadow(0 0 7px color-mix(in oklab, var(--kind-colour) 60%, transparent));
+}
+
+.wheel-segment.pinned {
+  fill: color-mix(in oklab, var(--kind-colour) 26%, transparent);
+  stroke: var(--kind-colour);
+  stroke-width: 2;
+  transform: scale(1.035);
 }
 
 .wheel-segment:focus-visible {
-  outline: 2px solid var(--focus);
-  outline-offset: 2px;
+  stroke: var(--focus);
+  stroke-width: 2.5;
 }
 
 .ring {
@@ -792,9 +872,13 @@ button.grid-row:focus-visible {
 
 .wheel-tick {
   stroke: none;
+  transition:
+    fill 0.3s ease,
+    opacity 0.3s ease;
 }
 
 .wheel-label {
+  transition: fill 0.25s ease;
   fill: var(--ink-3);
   font-size: 11px;
   font-family: var(--font-mono);
@@ -812,11 +896,29 @@ button.grid-row:focus-visible {
   font-weight: 700;
 }
 
+/* The ring around the selected key glides to the next one instead of jumping. */
 .wheel-cur-dot {
   fill: none;
   stroke: var(--same);
   stroke-width: 2;
   pointer-events: none;
+  transition: transform 0.5s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.wheel-centre {
+  transform-origin: 210px 210px;
+  animation: wheel-centre-in 0.36s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+@keyframes wheel-centre-in {
+  from {
+    opacity: 0;
+    transform: scale(0.9);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
 }
 
 .wheel-centre-key {
@@ -866,26 +968,21 @@ button.grid-row:focus-visible {
   background: var(--far);
 }
 
-.wheel-zoom h3 {
-  margin-top: 0;
-}
-
 /* Set builder */
 
 .set-search {
-  max-width: 420px;
-  margin-bottom: var(--space-3);
+  min-width: 0;
 }
 
 .energy-curve-figure {
-  margin: 0 0 var(--space-2);
+  margin: 0;
 }
 
 .energy-curve {
   display: block;
   width: 100%;
-  max-width: 480px;
-  height: 72px;
+  max-height: 64px;
+  height: 64px;
 }
 
 .energy-axis {
@@ -899,22 +996,111 @@ button.grid-row:focus-visible {
 }
 
 .energy-curve-figure figcaption {
-  margin-top: 4px;
+  margin-top: 2px;
   font-size: 0.75rem;
   color: var(--ink-3);
 }
 
-.set-body {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 464px;
-  gap: var(--space-3);
-  align-items: start;
+/* The curve is drawn again whenever the set changes: the line sweeps in, the points follow. */
+.energy-draw polyline {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: energy-draw 0.55s ease-out forwards;
 }
 
-@media (max-width: 860px) {
-  .set-body {
-    grid-template-columns: 1fr;
+.energy-draw circle {
+  animation: fade-in 0.4s ease 0.25s both;
+}
+
+@keyframes energy-draw {
+  to {
+    stroke-dashoffset: 0;
   }
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.set-body {
+  flex: 1 1 0;
+  min-height: 320px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(280px, 360px);
+  gap: var(--space-3);
+}
+
+.set-main {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.set-head {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+}
+
+.set-head h2 {
+  margin: 0;
+}
+
+.set-count {
+  font-size: 0.8125rem;
+}
+
+.set-clear {
+  margin-left: auto;
+  font-size: 0.8125rem;
+}
+
+/* The scrolling part of the set, in a box that takes the room that is left. */
+.set-fill {
+  border-top: 1px solid var(--ink);
+}
+
+.set-list-box {
+  position: absolute;
+  inset: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 6px 4px 8px 0;
+}
+
+.set-main.dropping .set-fill {
+  box-shadow: inset 0 0 0 2px color-mix(in oklab, var(--accent) 55%, transparent);
+}
+
+.set-empty {
+  margin: 0;
+  padding: var(--space-2);
+  border: 1px dashed var(--line);
+}
+
+.set-empty b {
+  color: var(--ink);
+}
+
+/* The set's own aside (bridge, health, export) scrolls inside its column, not the page. */
+.set-aside {
+  position: relative;
+  min-width: 0;
+}
+
+.set-aside-in {
+  position: absolute;
+  inset: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding-right: 6px;
 }
 
 .set-aside h3:first-child {
@@ -923,47 +1109,190 @@ button.grid-row:focus-visible {
 
 .set-list {
   list-style: none;
-  margin: 0 0 var(--space-2);
+  margin: 0;
   padding: 0;
 }
 
+.set-item {
+  position: relative;
+}
+
+/* A track of the set, as a card like the ones on the Dig table. The chosen one is marked in the accent. */
 .set-row {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: 24px 74px minmax(0, 1fr) 42px 30px auto;
   align-items: center;
-  gap: var(--space-2);
-  padding: var(--space-1) 0;
-  border-bottom: 1px solid var(--line-2);
+  gap: var(--space-1);
+  min-height: 52px;
+  padding: 6px 6px 6px 10px;
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--line);
+  background: var(--bg);
   cursor: grab;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease;
+}
+
+.set-row:hover {
+  background: var(--bg-3);
+}
+
+.set-row.current {
+  border-color: var(--accent);
+  background: color-mix(in oklab, var(--accent) 8%, var(--bg));
 }
 
 .set-row-missing {
   cursor: default;
+  grid-template-columns: 24px minmax(0, 1fr) auto;
 }
 
 .set-row-index {
   color: var(--ink-3);
-  width: 2ch;
+  font-size: 0.8125rem;
+}
+
+.set-row-key {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.8125rem;
+}
+
+.set-row-key .kg {
+  width: 14px;
+  height: 14px;
+  flex: none;
+}
+
+.set-row-main {
+  display: grid;
+  min-width: 0;
 }
 
 .set-row-title {
   font-weight: 600;
-  flex: 1 1 auto;
+}
+
+.set-row-artist {
+  font-size: 0.75rem;
+}
+
+.set-row-bpm {
+  text-align: right;
+  font-size: 0.8125rem;
+}
+
+.set-row-energy {
+  font-size: 0.75rem;
 }
 
 .set-row-actions {
   display: flex;
-  gap: var(--space-2);
+  gap: 4px;
+}
+
+button.icon-btn {
+  min-height: 0;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border-radius: 0;
+  border-color: var(--line);
+  color: var(--ink-2);
+  font-size: 15px;
+  line-height: 1;
+}
+
+button.icon-btn:hover:not(:disabled) {
+  border-color: var(--ink);
+  color: var(--ink);
+}
+
+/* The join between two tracks, in the colour, mark and name of the Dig pile it would be. */
+.set-link {
+  --kind-colour: var(--ink-3);
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+  margin: 0 0 0 24px;
+  padding: 5px 0 5px 12px;
+  border-left: 2px solid color-mix(in oklab, var(--kind-colour) 60%, var(--line));
   font-size: 0.8125rem;
 }
 
-.set-transition {
-  margin: 2px 0 var(--space-1) var(--space-3);
+.set-link[data-kind='same'] {
+  --kind-colour: var(--kind-same);
+}
+.set-link[data-kind='up'] {
+  --kind-colour: var(--kind-up);
+}
+.set-link[data-kind='boost'] {
+  --kind-colour: var(--kind-boost);
+}
+.set-link[data-kind='relative'] {
+  --kind-colour: var(--kind-relative);
+}
+.set-link[data-kind='down'] {
+  --kind-colour: var(--kind-down);
+}
+.set-link.pitched {
+  --kind-colour: var(--warning);
+}
+.set-link.clash {
+  --kind-colour: var(--danger);
+}
+
+.set-link-mark {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--kind-colour);
+  color: var(--bg);
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.set-link-mark[data-len='3'] {
+  font-size: 9px;
+  letter-spacing: -0.06em;
+}
+
+.set-link-name {
+  flex: none;
+  font-weight: 600;
+  color: var(--kind-colour);
+}
+
+.set-link-detail {
+  min-width: 0;
+}
+
+.set-vinyl {
+  margin: 0 0 var(--space-1) 36px;
   font-size: 0.8125rem;
 }
 
-.set-transition.warn {
-  color: var(--warning);
+/* Where a dragged track would land */
+.set-item.drop-before::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: -3px;
+  height: 2px;
+  background: var(--accent);
+}
+
+.drop-end {
+  height: 2px;
+  margin-top: 4px;
+  background: var(--accent);
 }
 
 .bridge-pickers {
@@ -1025,11 +1354,58 @@ button.grid-row:focus-visible {
   border-bottom: 1px solid var(--line-2);
 }
 
-.pick-list button {
-  display: block;
+button.pick-hit {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 40px 78px;
+  gap: var(--space-1);
+  align-items: center;
   width: 100%;
-  padding: var(--space-1) 0;
+  padding: 4px 0 4px 10px;
+  border: none;
+  border-radius: 0;
+  background: none;
   text-align: left;
+  font-size: 0.875rem;
+}
+
+button.pick-hit:hover {
+  background: var(--bg-3);
+}
+
+.pick-hit-main {
+  display: grid;
+  min-width: 0;
+}
+
+.pick-hit-title {
+  font-weight: 500;
+}
+
+.pick-hit-artist {
+  font-size: 0.75rem;
+}
+
+.pick-hit-bpm {
+  text-align: right;
+  font-size: 0.8125rem;
+  color: var(--ink-3);
+}
+
+.pick-hit-key {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.8125rem;
+}
+
+.pick-hit-key .kg {
+  width: 14px;
+  height: 14px;
+  flex: none;
+}
+
+.pick-picked {
+  margin: 0;
 }
 
 .print-only {
@@ -1091,58 +1467,120 @@ button.grid-row:focus-visible {
   --card-w: clamp(240px, 22vw, 300px);
   --card-h: 76px;
   --fan-step: 30px;
-  display: grid;
-  grid-template-columns: 300px minmax(0, 1fr);
-  gap: var(--space-3);
-  align-items: start;
 }
 
 @media (max-width: 1500px) {
   .dig {
     --card-w: clamp(230px, 21vw, 280px);
+  }
+}
+
+/* ---------------------------------------------------------------------------------------------
+   The frame of every tab that works on one track: the shared track list on the left, the work on
+   the right. Both columns are as tall as the work area; the list scrolls inside its own box.
+   --------------------------------------------------------------------------------------------- */
+
+.split {
+  display: grid;
+  grid-template-columns: 300px minmax(0, 1fr);
+  gap: var(--space-3);
+  align-items: stretch;
+}
+
+@media (max-width: 1500px) {
+  .split {
     grid-template-columns: 272px minmax(0, 1fr);
     gap: var(--space-2);
   }
 }
 
-/* The library beside the table */
-
-.dig-library {
+.split-main {
   min-width: 0;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--space-1);
-  align-content: start;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
 }
 
-.dig-search input {
+/* The track list: the same on every tab */
+
+.picker {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.picker-search input {
   width: 100%;
 }
 
-.dig-list-head {
+.picker-head {
   display: flex;
   align-items: center;
   gap: var(--space-1);
   flex-wrap: wrap;
 }
 
-.dig-count {
+.picker-count {
   margin: 0;
   font-size: 0.8125rem;
 }
 
-.dig-count b {
+.picker-count b {
   color: var(--ink);
   font-weight: 600;
 }
 
-.dig-rows {
-  height: calc(100vh - 320px);
-  min-height: 320px;
+.picker-verb {
+  margin-left: auto;
+  font-size: 0.75rem;
+}
+
+.picker-empty {
+  margin: 0;
+}
+
+.picker-rows {
   border-top: 1px solid var(--ink);
 }
 
-button.dig-row {
+/* On the set builder a row can be dragged into the set, and its + adds it: the row leaves room for it. */
+button.picker-row.adds {
+  padding-right: 38px;
+  cursor: grab;
+}
+
+button.picker-add {
+  position: absolute;
+  right: 6px;
+  top: 50%;
+  width: 26px;
+  height: 26px;
+  min-height: 0;
+  padding: 0;
+  transform: translateY(-50%);
+  border-radius: 50%;
+  border-color: var(--line);
+  color: var(--ink-2);
+  font-size: 16px;
+  line-height: 1;
+}
+
+.virtual-row:hover button.picker-add,
+button.picker-add:focus-visible {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-ink);
+}
+
+.picker-row-count {
+  margin-left: 6px;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  color: var(--accent);
+}
+
+button.picker-row {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 40px 78px;
   gap: var(--space-1);
@@ -1160,77 +1598,77 @@ button.dig-row {
   color: var(--ink-3);
 }
 
-button.dig-row:focus-visible {
+button.picker-row:focus-visible {
   outline-offset: -2px;
 }
 
-.dig-row-main {
+.picker-row-main {
   display: grid;
   min-width: 0;
 }
 
-.dig-row-title {
+.picker-row-title {
   font-weight: 500;
   color: var(--ink-2);
 }
 
-.dig-row-artist {
+.picker-row-artist {
   font-size: 0.75rem;
 }
 
-.dig-row-bpm {
+.picker-row-bpm {
   text-align: right;
   font-size: 0.8125rem;
 }
 
-.dig-row-key {
+.picker-row-key {
   display: inline-flex;
   align-items: center;
   gap: 6px;
   font-size: 0.8125rem;
 }
 
-.dig-row-key .kg {
+.picker-row-key .kg {
   width: 14px;
   height: 14px;
   flex: none;
 }
 
-.dig-row:hover {
+.picker-row:hover {
   background: var(--bg-3);
 }
 
 /* A row that fits the current track keeps its full ink and carries the colour of its pile. */
-.dig-row.related,
-.dig-row.current {
+.picker-row.related,
+.picker-row.current {
   color: var(--ink);
 }
 
-.dig-row.related .dig-row-title,
-.dig-row.current .dig-row-title {
+.picker-row.related .picker-row-title,
+.picker-row.current .picker-row-title {
   color: var(--ink);
 }
 
-.dig-row.related .dig-row-key,
-.dig-row.related .dig-row-tag {
+.picker-row.related .picker-row-key,
+.picker-row.related .picker-row-tag {
   color: var(--kind-colour);
 }
 
-.dig-row.current {
+.picker-row.current {
   box-shadow: inset 3px 0 0 var(--accent);
 }
 
-.dig-row.current .dig-row-title {
+.picker-row.current .picker-row-title {
   font-weight: 700;
 }
 
-.dig-row-tag {
+.picker-row-tag {
   margin-left: 6px;
   font-size: 0.6875rem;
   font-weight: 600;
 }
 
-.dig-row-dot {
+.picker-row-dot {
   display: inline-block;
   width: 6px;
   height: 6px;
@@ -1244,10 +1682,10 @@ button.dig-row:focus-visible {
 
 .dig-board {
   min-width: 0;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
   gap: var(--space-1);
-  align-content: start;
 }
 
 .dig-hints {
@@ -1284,30 +1722,75 @@ button.dig-row:focus-visible {
   color: var(--bg);
 }
 
+/* The trail is always one line: the last five steps as chips of one width, older ones folded behind
+   a "+N" chip. A chip shows the key mark in the colour of the jump into it, and the title. */
 .dig-trail {
   display: flex;
   align-items: center;
   gap: var(--space-1);
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
+  min-width: 0;
   min-height: 32px;
   font-size: 0.75rem;
+}
+
+.dig-trail > * {
+  flex: none;
 }
 
 .dig-trail-label {
   color: var(--ink-3);
 }
 
+.dig-trail > .dig-crumbs {
+  flex: 0 1 auto;
+  display: flex;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
 button.dig-crumb {
+  --kind-colour: var(--ink-3);
+  flex: 0 1 176px;
+  min-width: 64px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 6px;
+  padding: 3px 8px;
+  overflow: hidden;
   border-radius: 0;
   border-color: var(--line);
-  padding: 3px 10px;
   color: var(--ink-2);
   font-family: var(--font-mono);
   font-size: 0.75rem;
-  max-width: 240px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  display: inline-block;
+}
+
+button.dig-crumb[data-kind='same'] {
+  --kind-colour: var(--kind-same);
+}
+button.dig-crumb[data-kind='up'] {
+  --kind-colour: var(--kind-up);
+}
+button.dig-crumb[data-kind='boost'] {
+  --kind-colour: var(--kind-boost);
+}
+button.dig-crumb[data-kind='relative'] {
+  --kind-colour: var(--kind-relative);
+}
+button.dig-crumb[data-kind='down'] {
+  --kind-colour: var(--kind-down);
+}
+
+button.dig-crumb .kg {
+  width: 14px;
+  height: 14px;
+  flex: none;
+  color: var(--kind-colour);
+}
+
+button.dig-crumb .ellipsis {
+  min-width: 0;
 }
 
 button.dig-crumb:hover,
@@ -1318,6 +1801,74 @@ button.dig-crumb.here {
 
 button.dig-crumb.here {
   font-weight: 600;
+  box-shadow: inset 0 -2px 0 var(--accent);
+}
+
+.dig-more-wrap {
+  position: relative;
+}
+
+button.dig-more {
+  padding: 3px 10px;
+  border-radius: 0;
+  border-style: dashed;
+  border-color: var(--ink-3);
+  color: var(--ink-2);
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+}
+
+button.dig-more:hover,
+button.dig-more[aria-expanded='true'] {
+  border-color: var(--ink);
+  color: var(--ink);
+}
+
+.dig-more-list {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  z-index: 30;
+  min-width: 260px;
+  max-width: 340px;
+  max-height: 280px;
+  margin: 0;
+  padding: 4px 0;
+  overflow-y: auto;
+  list-style: none;
+  background: var(--bg);
+  border: 1px solid var(--ink);
+}
+
+button.dig-more-item {
+  display: flex;
+  justify-content: flex-start;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 5px 10px;
+  border: none;
+  border-radius: 0;
+  background: none;
+  color: var(--ink);
+  text-align: left;
+  font-size: 0.8125rem;
+}
+
+button.dig-more-item:hover {
+  background: var(--bg-3);
+}
+
+button.dig-more-item .kg {
+  width: 14px;
+  height: 14px;
+  flex: none;
+}
+
+.dig-more-n {
+  flex: none;
+  min-width: 2ch;
+  color: var(--ink-3);
 }
 
 .dig-back {
@@ -1374,19 +1925,19 @@ button.dig-crumb.here {
   --kind-colour: var(--kind-down);
 }
 
-.dig-row[data-kind='same'] {
+.picker-row[data-kind='same'] {
   --kind-colour: var(--kind-same);
 }
-.dig-row[data-kind='up'] {
+.picker-row[data-kind='up'] {
   --kind-colour: var(--kind-up);
 }
-.dig-row[data-kind='boost'] {
+.picker-row[data-kind='boost'] {
   --kind-colour: var(--kind-boost);
 }
-.dig-row[data-kind='relative'] {
+.picker-row[data-kind='relative'] {
   --kind-colour: var(--kind-relative);
 }
-.dig-row[data-kind='down'] {
+.picker-row[data-kind='down'] {
   --kind-colour: var(--kind-down);
 }
 
@@ -1523,9 +2074,10 @@ button.dig-counter.on {
 
 .dig-stage {
   position: relative;
+  flex: 1 0 auto;
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr) minmax(0, 1fr);
-  grid-template-rows: auto minmax(180px, auto) auto;
+  grid-template-rows: auto minmax(180px, 1fr) auto;
   gap: var(--space-2);
   min-width: 0;
   /* Wide screens must not push the piles apart: the table stops growing and stays centred, so the
@@ -1970,11 +2522,14 @@ button.dig-card {
 @media (max-width: 700px) {
   .dig {
     --card-w: 100%;
+  }
+
+  .split {
     grid-template-columns: minmax(0, 1fr);
     gap: var(--space-3);
   }
 
-  .dig-board {
+  .split.dig .split-main {
     order: -1;
   }
 
@@ -2023,10 +2578,6 @@ button.dig-card {
     margin-left: 0;
   }
 
-  .dig-rows {
-    height: 60vh;
-  }
-
   .dig-counter-note {
     display: none;
   }
@@ -2072,12 +2623,35 @@ button.dig-card {
   }
 
   .dig-slider input[type='range'] {
-    width: 84px;
+    width: 60px;
   }
 
+  /* With a big library the counts on the pills are wider: the bar must still fit on one line. */
+  .dig-bar {
+    column-gap: var(--space-2);
+  }
+
+  .dig-settings {
+    column-gap: var(--space-1);
+  }
+
+  /* The top pile ("same") fans upward and its stack edges stand above it: room for those, none under
+     the bottom row, whose piles fan upward on a low screen. */
   .dig-stage {
+    grid-template-rows: auto minmax(156px, 1fr) auto;
     row-gap: var(--space-1);
-    padding-top: 6px;
+    padding-top: 30px;
+    padding-bottom: 0;
+  }
+
+  .dig-pile.upward[data-pile='relative'] .dig-pile-why,
+  .dig-pile.upward[data-pile='boost'] .dig-pile-why {
+    position: absolute;
+    top: calc(100% + 2px);
+    bottom: auto;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   /* The middle: clear of the card edges of the "same" pile above it, with the key and its name on
@@ -2203,15 +2777,10 @@ button.dig-card {
     min-height: auto;
   }
 
-  .set-row-actions button.link {
-    min-height: 32px;
+  .set-row-actions .icon-btn {
+    min-height: 36px;
+    min-width: 36px;
   }
-}
-
-/* The key wheel lights the key under the pointer, in the focus tone, and its tracks fill the list
-   beside it. No arcs between keys any more: they ran straight over the labels. */
-.wheel-segment.lit {
-  fill: var(--bg-3);
 }
 
 .wheel-label.lit {
@@ -2235,7 +2804,7 @@ button.dig-card {
   }
 
   button.grid-row,
-  button.dig-row,
+  button.picker-row,
   button.dig-card,
   button.dig-crumb,
   button.dig-counter {
@@ -2244,8 +2813,7 @@ button.dig-card {
 
   /* A text button ("Clear my data", "Hide", the set row actions) keeps its underline and gains
      the touch height. */
-  button.link,
-  .set-row-actions button.link {
+  button.link {
     display: inline-block;
     min-height: 44px;
     line-height: 44px;
@@ -2333,4 +2901,467 @@ dialog.dig-edit h3 {
 
 dialog.dig-edit .manual-entry {
   margin: var(--space-2) 0;
+}
+
+/* ---------------------------------------------------------------------------------------------
+   One app: the parts every tab is built from.
+   --------------------------------------------------------------------------------------------- */
+
+/* Scrollbars inside boxes are thin and in the colours of the page, never the grey default arrows. */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--ink-3) transparent;
+}
+
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--ink-3);
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+/* The selected track, at the top of the Key wheel and the Set builder: the key as the one focal
+   point, then the facts, as in the middle of the Dig table. */
+.now {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 84px;
+  padding-bottom: var(--space-2);
+  border-bottom: 1px solid var(--line-2);
+}
+
+.now.empty {
+  min-height: 0;
+  padding-bottom: var(--space-1);
+}
+
+.now-empty {
+  margin: 0;
+  color: var(--ink-2);
+}
+
+.now-empty b {
+  color: var(--ink);
+}
+
+.now .dig-centre-key {
+  flex: none;
+  font-size: 56px;
+}
+
+.now .dig-centre-key .kg {
+  width: 36px;
+  height: 36px;
+}
+
+.now .dig-centre-key.none {
+  font-size: 28px;
+}
+
+.now-text {
+  min-width: 0;
+  display: grid;
+  gap: 1px;
+}
+
+.now-text .dig-eyebrow {
+  margin: 0 0 2px;
+}
+
+h2.now-title {
+  margin: 0;
+  overflow: hidden;
+  font-size: 1.25rem;
+  font-weight: 700;
+  line-height: 1.15;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.now-artist,
+.now-bpm {
+  margin: 0;
+  overflow: hidden;
+  font-size: 0.875rem;
+  color: var(--ink-2);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.now-bpm b {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.now-musical {
+  margin-left: 10px;
+  color: var(--ink-3);
+}
+
+/* A new selection: the key and the facts slide in from below. */
+.now-key,
+.now-text {
+  animation: now-in 0.34s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+.now-text {
+  animation-delay: 0.04s;
+}
+
+@keyframes now-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* Key wheel: the tracks of the chosen key, as cards like the Dig table's */
+.wheel-aside {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.wheel-aside-empty {
+  margin: 0;
+}
+
+.key-list {
+  flex: 1 1 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  animation: list-in 0.24s ease both;
+}
+
+@keyframes list-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.key-list h3 {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-1);
+  margin: 0 0 var(--space-1);
+}
+
+.key-list-key {
+  font-size: 1.25rem;
+  color: var(--accent);
+}
+
+.key-rows {
+  border-top: 1px solid var(--ink);
+}
+
+button.key-row {
+  --kind-colour: var(--line);
+  display: grid;
+  justify-content: stretch;
+  justify-items: stretch;
+  align-content: center;
+  gap: 1px;
+  width: calc(100% - 4px);
+  height: calc(100% - 6px);
+  margin-top: 3px;
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: 0;
+  background: none;
+  color: var(--ink);
+  text-align: left;
+  font-size: 0.8125rem;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease;
+}
+
+button.key-row[data-kind='same'] {
+  --kind-colour: var(--kind-same);
+}
+button.key-row[data-kind='up'] {
+  --kind-colour: var(--kind-up);
+}
+button.key-row[data-kind='boost'] {
+  --kind-colour: var(--kind-boost);
+}
+button.key-row[data-kind='relative'] {
+  --kind-colour: var(--kind-relative);
+}
+button.key-row[data-kind='down'] {
+  --kind-colour: var(--kind-down);
+}
+
+button.key-row.related {
+  border-color: color-mix(in oklab, var(--kind-colour) 50%, var(--line));
+  border-left: 3px solid var(--kind-colour);
+}
+
+button.key-row:hover {
+  background: var(--bg-3);
+}
+
+button.key-row.current {
+  border-color: var(--accent);
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+button.key-row:focus-visible {
+  outline-offset: -2px;
+}
+
+.key-row-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.key-row-title {
+  min-width: 0;
+  font-weight: 600;
+}
+
+.key-row-key {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.key-row-key .kg {
+  width: 14px;
+  height: 14px;
+}
+
+.key-row-artist {
+  font-size: 0.75rem;
+}
+
+.key-row-foot {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-1);
+  font-size: 0.6875rem;
+  color: var(--ink-2);
+}
+
+.key-row-tempo {
+  color: var(--kind-colour);
+  font-weight: 600;
+}
+
+button.key-row:not(.related) .key-row-tempo {
+  color: var(--ink-2);
+}
+
+/* The Library and the Report tables sit in the same page frame as the rest. */
+.library-view {
+  display: flex;
+  flex-direction: column;
+}
+
+.library-view .grid-table {
+  flex: 1 1 0;
+  min-height: 320px;
+  display: flex;
+  flex-direction: column;
+}
+
+.library-view .grid-head {
+  flex: none;
+}
+
+.library-view .fill {
+  --fill-min: 200px;
+}
+
+.table-wrap table.fixed {
+  table-layout: fixed;
+}
+
+.table-wrap table.fixed td {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.table-wrap table.fixed .col-key-fixed {
+  width: 92px;
+}
+
+.table-wrap table.fixed .col-bpm-fixed {
+  width: 72px;
+}
+
+.table-wrap table.fixed .col-artist-fixed {
+  width: 22%;
+}
+
+/* A low screen: the selected track takes a little less room. */
+@media (min-width: 701px) and (max-height: 899.98px) {
+  .now {
+    min-height: 64px;
+    padding-bottom: var(--space-1);
+  }
+
+  .now .dig-centre-key {
+    font-size: 40px;
+  }
+
+  .now .dig-centre-key .kg {
+    width: 26px;
+    height: 26px;
+  }
+
+  h2.now-title {
+    font-size: 1.125rem;
+  }
+}
+
+/* Phone: the page scrolls as it always did, and every list takes a height of its own. */
+@media (max-width: 700px) {
+  main {
+    min-height: 0;
+  }
+
+  .workspace,
+  .panel,
+  .panel > section {
+    flex: none;
+  }
+
+  .fill {
+    --fill-min: 56vh;
+  }
+
+  .split.wheel-view .picker .fill,
+  .split.set-builder .picker .fill {
+    --fill-min: 40vh;
+  }
+
+  .split-main,
+  .picker {
+    min-height: 0;
+  }
+
+  .wheel-body,
+  .set-body {
+    min-height: 0;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .wheel-stage {
+    flex: none;
+    min-height: 0;
+    aspect-ratio: 1;
+  }
+
+  .wheel-aside .key-list {
+    flex: none;
+  }
+
+  .key-list .fill {
+    --fill-min: 50vh;
+  }
+
+  .set-fill {
+    flex: none;
+    min-height: 0;
+  }
+
+  .set-list-box {
+    position: static;
+    overflow: visible;
+  }
+
+  .set-aside,
+  .set-aside-in {
+    position: static;
+    overflow: visible;
+    padding-right: 0;
+  }
+
+  .now {
+    gap: var(--space-2);
+  }
+
+  .now .dig-centre-key {
+    font-size: 44px;
+  }
+
+  .now .dig-centre-key .kg {
+    width: 28px;
+    height: 28px;
+  }
+
+  .picker-verb {
+    display: none;
+  }
+
+  .set-row {
+    grid-template-columns: 22px 64px minmax(0, 1fr) 36px auto;
+  }
+
+  .set-row-energy {
+    display: none;
+  }
+
+  /* A thumb needs 44px in both directions, and the row leaves room for it. */
+  button.picker-add {
+    right: 4px;
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+  }
+
+  button.picker-row.adds {
+    padding-right: 52px;
+  }
+
+  .tab {
+    flex: none;
+  }
+
+  .tabs,
+  .dig-kinds {
+    scrollbar-width: none;
+  }
+
+  .tabs::-webkit-scrollbar,
+  .dig-kinds::-webkit-scrollbar {
+    display: none;
+  }
+
+  .library-view .grid-table {
+    flex: none;
+  }
+
+  .library-view .fill {
+    --fill-min: 60vh;
+  }
 }

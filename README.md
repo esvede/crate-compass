@@ -11,16 +11,25 @@ one out, and it becomes the new middle. Everything runs in your browser: nothing
 - **Dig.** One track in the middle, five piles around it: same key, +1 up, +2 boost, relative, -1 down, each on the spot
   of its jump around the wheel. Every pile says in one sentence what that jump does, and counts how many of its tracks
   are in tempo. Scroll, drag or arrow through a pile to flip the front card to the back; hover it (or tap its header on
-  a phone) to fan it open and read what is behind. Click a card and it flies to the middle, with a trail at the top to
-  walk back. Every card says, in one line, how much pitch it needs on your fader.
+  a phone) to fan it open and read what is behind. Click a card and it flies to the middle. The trail at the top is
+  one line: the last five steps, each with its key mark, and the older ones behind a "+N" chip that jumps back to
+  any step. A track picked from the list starts a new trail. Every card says, in one line, how much pitch it needs on
+  your fader.
+- **One app, one track list.** Dig, Key wheel and Set builder share the track list on the left: search, a Samples
+  switch, and every row with its key mark, its BPM and the colour of the pile it would land in. What a click does is
+  the only difference: dig from the track, select it for the wheel, or add it to the set. Every screen fills the
+  window and scrolls only inside its own list.
 - **Your own settings**, remembered: which jumps you want to see, how deep a pile goes, and whether you play without
   key lock. In tempo means your pitch fader reaches it, on the range you pick in the header. The three counters at the top (matches, in tempo, off tempo) double as a
   quick filter.
 - **Samples and one-shots** are recognised and hidden behind a count, so SNARE9 and CLAP stay out of the way.
 - **A library view** with search and filters, built to stay smooth at 10,000 tracks.
-- **A key wheel**: a tick per key, its length the number of tracks in it. Hover a key to light it and see its tracks.
-- **A set builder**: order tracks by mouse or keyboard, see the fit and the energy curve as you go, bridge from A to B
-  with a graph search, run a health check, and export to rekordbox XML, M3U8, CSV or a printable set list.
+- **A key wheel**: a tick per key, its length the number of tracks in it, with the selected track big on top. Hover a
+  key and it lights up in the colour of its jump from the selected track; click one to keep the list of its tracks,
+  shown as cards with the tempo line of the Dig table.
+- **A set builder**: add tracks with a click, the + on a row or by dragging them in, reorder by mouse or keyboard, see
+  the jump between every two tracks in the colour and mark of its pile and the energy curve as you go, bridge from A to
+  B with a graph search, run a health check, and export to rekordbox XML, M3U8, CSV or a printable set list.
 - **For vinyl**: side, position, RPM and record fields, a small edit dialog under the track in the middle for a key, a
   BPM or a place on a record the file never had, a pitch-fader range setting, a "no key lock" setting that shows the
   key a record lands in at a given pitch, digs around that key and marks the cards whose key the pitch would move, and a records view grouped by the record a track

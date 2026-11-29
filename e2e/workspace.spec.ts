@@ -32,12 +32,12 @@ test('the key wheel highlights a selected track and zooms into a key on click', 
 
   const segment = page.locator('.wheel-segment:not(.empty)').first();
   await segment.click();
-  await expect(page.locator('.wheel-zoom')).toBeVisible();
-  await expect(page.locator('.wheel-zoom .pick-list button').first()).toBeVisible();
+  await expect(page.locator('.key-list')).toBeVisible();
+  await expect(page.locator('.key-list .key-row').first()).toBeVisible();
 
-  await page.locator('.wheel-zoom .pick-list button').first().click();
+  await page.locator('.key-list .key-row').first().click();
   await expect(page.getByRole('tab', { name: 'Key wheel' })).toHaveAttribute('aria-selected', 'true');
-  await expect(page.getByText(/Best connections from/)).toBeVisible();
+  await expect(page.locator('.now .now-title')).toBeVisible();
 });
 
 test('key notation choice applies across tabs', async ({ page }) => {

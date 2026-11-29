@@ -1,20 +1,30 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { JSX } from 'preact';
+import { formatKey } from '../core/keys';
 import type { KeyNotation } from '../core/keys';
+import { fitIndex, transitionKind } from '../core/dig';
 import { checkSetHealth } from '../core/health';
 import type { HealthIssue } from '../core/health';
 import { isSameTrack } from '../core/matcher';
 import type { PitchRange } from '../core/pitch';
 import { findRoutes } from '../core/route';
 import type { Route } from '../core/route';
-import { addTrack, energyCurve, moveItem, removeAt, setTransitions } from '../core/sets';
-import type { EnergyPoint } from '../core/sets';
-import type { DjSet, Library, Track } from '../core/types';
+import { addTrack, energyCurve, insertTrack, moveItem, removeAt, setTransitions } from '../core/sets';
+import type { EnergyPoint, SetTransition } from '../core/sets';
+import type { DjSet, Library, SetItem, Track } from '../core/types';
 import { vinylTransitionNote } from '../core/vinyl';
 import { exportCsv } from '../export/csv';
 import { exportM3u8 } from '../export/m3u8';
 import { exportRekordboxXml } from '../export/rekordbox';
-import { plural, trackLabel, trackMeta } from './format';
+import { useFlip } from './flip';
+import { plural, trackLabel } from './format';
+import { KeyGlyph } from './Key';
+import { NowBlock } from './NowBlock';
+import { TRACK_DRAG_TYPE } from './pickerList';
+import type { PickerFilter } from './pickerList';
+import { Split } from './Split';
+import { TrackPicker } from './TrackPicker';
+import { REDUCED_MOTION_QUERY, useMediaQuery } from './useMediaQuery';
 
 function download(filename: string, content: string, mime: string): void {
   const blob = new Blob([content], { type: mime });
@@ -26,9 +36,11 @@ function download(filename: string, content: string, mime: string): void {
   URL.revokeObjectURL(url);
 }
 
+/** A bridge end point: a search box whose hits read like the rows of the track list. */
 function TrackSearch(props: {
   label: string;
   library: Library;
+  notation: KeyNotation;
   picked?: Track | null;
   onPick: (id: string) => void;
 }): JSX.Element {
@@ -54,31 +66,46 @@ function TrackSearch(props: {
             <li key={t.id}>
               <button
                 type="button"
-                class="link"
+                class="pick-hit"
                 onClick={() => {
                   props.onPick(t.id);
                   setQuery('');
                 }}
               >
-                {trackLabel(t)}
+                <span class="pick-hit-main">
+                  <span class="ellipsis pick-hit-title">{t.title}</span>
+                  <span class="ellipsis muted pick-hit-artist">{t.artist}</span>
+                </span>
+                <span class="num pick-hit-bpm">{t.bpm ?? '-'}</span>
+                <span class="pick-hit-key">
+                  {t.key ? (
+                    <>
+                      <KeyGlyph keyCode={t.key} />
+                      <b class="num">{formatKey(t.key, props.notation)}</b>
+                    </>
+                  ) : (
+                    <span class="muted num">-</span>
+                  )}
+                </span>
               </button>
             </li>
           ))}
         </ul>
       )}
-      {props.picked && <p class="muted">{trackLabel(props.picked)}</p>}
+      {props.picked && <p class="muted ellipsis pick-picked">{trackLabel(props.picked)}</p>}
     </div>
   );
 }
 
-function EnergyCurve(props: { points: EnergyPoint[] }): JSX.Element | null {
+const CURVE_WIDTH = 640;
+
+function EnergyCurve(props: { points: EnergyPoint[]; selectedId: string | null }): JSX.Element | null {
   const known = props.points.filter((p) => p.energy !== null).length;
   if (known < 2) return null;
-  const height = 72;
+  const height = 64;
   const marginLeft = 18;
   const marginY = 6;
-  const width = marginLeft + Math.max(200, (props.points.length - 1) * 40);
-  const plotWidth = width - marginLeft;
+  const plotWidth = CURVE_WIDTH - marginLeft - 8;
   const stepX = plotWidth / Math.max(1, props.points.length - 1);
   const y = (energy: number): number => height - marginY - ((energy - 1) / 9) * (height - marginY * 2);
 
@@ -96,22 +123,39 @@ function EnergyCurve(props: { points: EnergyPoint[] }): JSX.Element | null {
 
   return (
     <figure class="energy-curve-figure">
-      <svg class="energy-curve" viewBox={`0 0 ${width} ${height}`} role="img" aria-label="Energy over the set, in order, on a scale from 1 to 10">
-        <line class="energy-axis" x1={marginLeft} y1={y(10)} x2={width} y2={y(10)} />
-        <line class="energy-axis" x1={marginLeft} y1={y(1)} x2={width} y2={y(1)} />
+      <svg
+        class="energy-curve"
+        viewBox={`0 0 ${CURVE_WIDTH} ${height}`}
+        preserveAspectRatio="xMinYMid meet"
+        role="img"
+        aria-label="Energy over the set, in order, on a scale from 1 to 10"
+      >
+        <line class="energy-axis" x1={marginLeft} y1={y(10)} x2={CURVE_WIDTH} y2={y(10)} />
+        <line class="energy-axis" x1={marginLeft} y1={y(1)} x2={CURVE_WIDTH} y2={y(1)} />
         <text class="energy-axis-label num" x={marginLeft - 4} y={y(10)} text-anchor="end" dominant-baseline="middle">
           10
         </text>
         <text class="energy-axis-label num" x={marginLeft - 4} y={y(1)} text-anchor="end" dominant-baseline="middle">
           1
         </text>
-        {segments.map((seg, i) => (
-          <polyline key={i} points={seg} fill="none" stroke="var(--accent)" stroke-width={2} />
-        ))}
-        {props.points.map(
-          (p, i) =>
-            p.energy !== null && <circle key={p.trackId} cx={marginLeft + i * stepX} cy={y(p.energy)} r={3} fill="var(--accent)" />,
-        )}
+        {/* Drawn again whenever the set changes, so the line sweeps in and the curve is seen to follow the set. */}
+        <g class="energy-draw" key={props.points.map((p) => `${p.trackId}:${p.energy}`).join('|')}>
+          {segments.map((seg, i) => (
+            <polyline key={i} points={seg} fill="none" stroke="var(--accent)" stroke-width={2} pathLength={1} />
+          ))}
+          {props.points.map(
+            (p, i) =>
+              p.energy !== null && (
+                <circle
+                  key={`${p.trackId}-${i}`}
+                  cx={marginLeft + i * stepX}
+                  cy={y(p.energy)}
+                  r={p.trackId === props.selectedId ? 5 : 3}
+                  fill="var(--accent)"
+                />
+              ),
+          )}
+        </g>
       </svg>
       <figcaption class="muted">Energy, 1 to 10, left to right across the set.</figcaption>
     </figure>
@@ -153,8 +197,8 @@ function BridgeTool(props: {
     <div class="bridge-tool">
       <p class="muted">Pick a start and an end track and how many tracks total: this finds a smooth way between them.</p>
       <div class="bridge-pickers">
-        <TrackSearch label="Start track" library={props.library} picked={start} onPick={(id) => pick('start', id)} />
-        <TrackSearch label="End track" library={props.library} picked={end} onPick={(id) => pick('end', id)} />
+        <TrackSearch label="Start track" library={props.library} notation={props.notation} picked={start} onPick={(id) => pick('start', id)} />
+        <TrackSearch label="End track" library={props.library} notation={props.notation} picked={end} onPick={(id) => pick('end', id)} />
         <label class="filter-field">
           Length
           <input
@@ -220,14 +264,68 @@ function HealthPanel(props: { issues: HealthIssue[] }): JSX.Element {
   );
 }
 
+/**
+ * The link between two tracks of the set, in the terms of the Dig piles: the same mark and colour
+ * for the kind of jump, its name, the score and the reasons. A pitched fit and a clash get their
+ * own marks so a bad join is as easy to see as a good one.
+ */
+function Transition(props: { transition: SetTransition; vinylNote: string | null }): JSX.Element {
+  const { transition } = props;
+  const { match } = transition;
+  const { kind, pitched } = transitionKind(match);
+  let mark = '!';
+  let name = 'No direct fit';
+  let tone = 'clash';
+  let detail = 'key or tempo clash';
+  if (!transition.to) {
+    mark = '?';
+    name = 'Fit unknown';
+    tone = 'unknown';
+    detail = 'Next track is missing from this library.';
+  } else if (match) {
+    const score = `${Math.round(match.score * 100)}%`;
+    detail = `${score}: ${match.reasons.join(', ')}`;
+    if (kind) {
+      mark = kind.tag;
+      name = kind.name;
+      tone = 'kind';
+    } else if (pitched) {
+      mark = '~';
+      name = 'Fits with pitch';
+      tone = 'pitched';
+    } else {
+      mark = '~';
+      name = 'Mixes';
+      tone = 'other';
+    }
+  }
+  return (
+    <>
+      <div class={`set-transition set-link ${tone}`} data-kind={kind?.id}>
+        <span class="set-link-mark num" aria-hidden="true" data-len={mark.length}>
+          {mark}
+        </span>
+        <span class="set-link-name">{name}</span>
+        <span class="set-link-detail muted ellipsis">{detail}</span>
+      </div>
+      {props.vinylNote && <p class="set-transition set-vinyl muted">{props.vinylNote}</p>}
+    </>
+  );
+}
+
 export function SetBuilderView(props: {
   library: Library;
   notation: KeyNotation;
   pitchRange: PitchRange;
   set: DjSet;
   onChange: (set: DjSet) => void;
+  selectedId: string | null;
+  onSelect: (id: string) => void;
+  filter: PickerFilter;
+  onFilter: (filter: PickerFilter) => void;
 }): JSX.Element {
-  const { library, notation, pitchRange, set } = props;
+  const { library, notation, pitchRange, set, selectedId } = props;
+  const reduced = useMediaQuery(REDUCED_MOTION_QUERY);
   const tracksById = useMemo(() => new Map(library.tracks.map((t) => [t.id, t])), [library]);
   const items = set.items;
   const tracks = useMemo(() => items.map((i) => tracksById.get(i.trackId)).filter((t): t is Track => t !== undefined), [items, tracksById]);
@@ -235,10 +333,35 @@ export function SetBuilderView(props: {
   const transitions = useMemo(() => setTransitions(items, tracksById, { notation, pitchRange }), [items, tracksById, notation, pitchRange]);
   const curve = useMemo(() => energyCurve(items, tracksById), [items, tracksById]);
   const health = useMemo(() => checkSetHealth(items, tracksById, { notation, pitchRange }), [items, tracksById, notation, pitchRange]);
+  const selectedTrack = selectedId ? (tracksById.get(selectedId) ?? null) : null;
+  // What the list is coloured by: the jump from the selected track, which is the one just added.
+  const fit = useMemo(() => fitIndex(selectedTrack, library.tracks, pitchRange), [selectedTrack, library, pitchRange]);
+  const inSet = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const item of items) counts.set(item.trackId, (counts.get(item.trackId) ?? 0) + 1);
+    return counts;
+  }, [items]);
+  // A stable key per row, so an animated move is the same row before and after: the n-th time a
+  // track appears in the set is one identity.
+  const rowKeys = useMemo(() => {
+    const seen = new Map<string, number>();
+    return items.map((item) => {
+      const n = seen.get(item.trackId) ?? 0;
+      seen.set(item.trackId, n + 1);
+      return `${item.trackId}#${n}`;
+    });
+  }, [items]);
 
   const rowRefs = useRef(new Map<number, HTMLElement>());
   const pendingFocus = useRef<number | null>(null);
   const draggedIndex = useRef<number | null>(null);
+  const listRef = useRef<HTMLOListElement>(null);
+  const boxRef = useRef<HTMLDivElement>(null);
+  const scrollToIndex = useRef<number | null>(null);
+  /** Where a track dragged in from the list would land: an index into the set, or null. */
+  const [dropAt, setDropAt] = useState<number | null>(null);
+
+  useFlip(listRef, items, reduced);
 
   useEffect(() => {
     const target = pendingFocus.current;
@@ -247,10 +370,30 @@ export function SetBuilderView(props: {
     rowRefs.current.get(target)?.focus();
   }, [items]);
 
+  // A track that was just added is brought into view inside the list, never by moving the page.
+  useEffect(() => {
+    const index = scrollToIndex.current;
+    scrollToIndex.current = null;
+    const box = boxRef.current;
+    const row = index === null ? null : listRef.current?.children[index];
+    if (!box || !(row instanceof HTMLElement)) return;
+    const top = row.offsetTop;
+    const bottom = top + row.offsetHeight;
+    if (top < box.scrollTop) box.scrollTo({ top, behavior: reduced ? 'auto' : 'smooth' });
+    else if (bottom > box.scrollTop + box.clientHeight) box.scrollTo({ top: bottom - box.clientHeight + 8, behavior: reduced ? 'auto' : 'smooth' });
+  }, [items]);
+
   const update = (fn: (s: DjSet) => DjSet): void => props.onChange(fn(set));
   const move = (from: number, to: number): void => {
     update((s) => moveItem(s, from, to));
     pendingFocus.current = Math.max(0, Math.min(items.length - 1, to));
+  };
+  /** Add a track at the end, or at `at` when it was dropped between two rows. It becomes the selected one. */
+  const add = (trackId: string, at?: number): void => {
+    const index = at === undefined ? items.length : Math.max(0, Math.min(items.length, at));
+    update((s) => (at === undefined ? addTrack(s, trackId) : insertTrack(s, trackId, index)));
+    scrollToIndex.current = index;
+    props.onSelect(trackId);
   };
 
   const handleRowKeyDown = (e: KeyboardEvent, index: number): void => {
@@ -269,157 +412,238 @@ export function SetBuilderView(props: {
     }
   };
 
+  const isTrackDrag = (e: DragEvent): boolean => Array.from(e.dataTransfer?.types ?? []).includes(TRACK_DRAG_TYPE);
+
   const setName = set.name || 'My set';
   const exportXml = (): void => download(`${setName}.xml`, exportRekordboxXml(setName, tracks), 'application/xml');
   const exportM3u = (): void => download(`${setName}.m3u8`, exportM3u8(tracks), 'audio/mpegurl');
   const exportCsvFile = (): void => download(`${setName}.csv`, exportCsv(tracks), 'text/csv');
 
   return (
-    <section class="set-builder">
-      <h2>{setName}</h2>
-      <p class="lead">Build a set in order, see the fit and the energy as you go, then export it.</p>
-
-      <TrackSearch label="Add a track" library={library} onPick={(id) => update((s) => addTrack(s, id))} />
-
+    <Split
+      name="set-builder"
+      picker={
+        <TrackPicker
+          library={library}
+          notation={notation}
+          mode="set"
+          filter={props.filter}
+          onFilter={props.onFilter}
+          currentId={selectedId}
+          fit={fit}
+          inSet={inSet}
+          onPick={(t) => add(t.id)}
+        />
+      }
+    >
+      <NowBlock
+        track={selectedTrack}
+        notation={notation}
+        eyebrow="selected, the list is coloured by what fits after it"
+        empty={
+          <>
+            <b>Add a track from the list.</b> Click it, press its +, or drag it into the set.
+          </>
+        }
+      />
       <div class="set-body">
-      <div class="set-main">
-      {items.length === 0 ? (
-        <p class="muted">Add tracks above to start building a set.</p>
-      ) : (
-        <>
+        <div
+          class={dropAt === null ? 'set-main' : 'set-main dropping'}
+          onDragOver={(e) => {
+            if (!isTrackDrag(e)) return;
+            e.preventDefault();
+            if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy';
+            if (dropAt === null) setDropAt(items.length);
+          }}
+          onDragLeave={(e) => {
+            if (!(e.currentTarget as HTMLElement).contains(e.relatedTarget as Node | null)) setDropAt(null);
+          }}
+          onDrop={(e) => {
+            if (!isTrackDrag(e)) return;
+            e.preventDefault();
+            const id = e.dataTransfer?.getData(TRACK_DRAG_TYPE);
+            const at = dropAt ?? items.length;
+            setDropAt(null);
+            if (id) add(id, at);
+          }}
+        >
+          <div class="set-head">
+            <h2>{setName}</h2>
+            <span class="muted num set-count">
+              {items.length} {plural(items.length, 'track')}
+            </span>
+            {items.length > 0 && (
+              <button
+                type="button"
+                class="link set-clear"
+                onClick={() => {
+                  if (!window.confirm('Clear this set? This cannot be undone.')) return;
+                  update((s) => ({ ...s, items: [] }));
+                }}
+              >
+                Clear set
+              </button>
+            )}
+          </div>
           {missingCount > 0 && (
             <p class="muted" role="status">
               {missingCount} {plural(missingCount, 'track')} from this set {plural(missingCount, 'was', 'were')} not found in the
               current library, likely from a different import. Remove or replace {plural(missingCount, 'it', 'them')} below.
             </p>
           )}
-          <EnergyCurve points={curve} />
-          <ol class="set-list">
-            {items.map((item, i) => {
-              const t = tracksById.get(item.trackId);
-              const transition = transitions[i];
-              const vinylNote = transition?.from && transition.to ? vinylTransitionNote(transition.from, transition.to) : null;
-              const rowProps = {
-                tabindex: 0,
-                ref: (el: HTMLElement | null) => {
-                  if (el) rowRefs.current.set(i, el);
-                  else rowRefs.current.delete(i);
-                },
-                onKeyDown: (e: KeyboardEvent) => handleRowKeyDown(e, i),
-              };
-              if (!t) {
-                return (
-                  <li key={`${item.trackId}-${i}`}>
-                    <div class="set-row set-row-missing" {...rowProps}>
-                      <span class="set-row-index">{i + 1}</span>
-                      <span class="set-row-title muted">Track not found in this library</span>
-                      <span class="set-row-actions">
-                        <button type="button" class="link" disabled={i === 0} onClick={() => move(i, i - 1)}>
-                          Move up
-                        </button>
-                        <button type="button" class="link" disabled={i === items.length - 1} onClick={() => move(i, i + 1)}>
-                          Move down
-                        </button>
-                        <button type="button" class="link" onClick={() => update((s) => removeAt(s, i))}>
-                          Remove
-                        </button>
-                      </span>
-                    </div>
-                  </li>
-                );
-              }
-              return (
-                <li key={`${item.trackId}-${i}`}>
-                  <div
-                    class="set-row"
-                    {...rowProps}
-                    draggable
-                    onDragStart={() => {
-                      draggedIndex.current = i;
-                    }}
-                    onDragOver={(e) => e.preventDefault()}
-                    onDrop={(e) => {
-                      e.preventDefault();
-                      const from = draggedIndex.current;
-                      draggedIndex.current = null;
-                      if (from !== null && from !== i) move(from, i);
-                    }}
-                  >
-                    <span class="set-row-index">{i + 1}</span>
-                    <span class="set-row-title">{trackLabel(t)}</span>
-                    <span class="muted set-row-meta">{trackMeta(t, notation)}</span>
+          <EnergyCurve points={curve} selectedId={selectedId} />
+          <div class="fill set-fill">
+            <div class="set-list-box" ref={boxRef}>
+              {items.length === 0 && (
+                <p class="set-empty muted">
+                  <b>Add tracks from the list to start building a set.</b> Click a row, press its +, or drag it here.
+                </p>
+              )}
+              <ol class="set-list" ref={listRef}>
+                {items.map((item, i) => {
+                  const t = tracksById.get(item.trackId);
+                  const transition = transitions[i];
+                  const vinylNote = transition?.from && transition.to ? vinylTransitionNote(transition.from, transition.to) : null;
+                  const key = rowKeys[i] as string;
+                  const rowProps = {
+                    tabindex: 0,
+                    ref: (el: HTMLElement | null) => {
+                      if (el) rowRefs.current.set(i, el);
+                      else rowRefs.current.delete(i);
+                    },
+                    onKeyDown: (e: KeyboardEvent) => handleRowKeyDown(e, i),
+                  };
+                  const actions = (
                     <span class="set-row-actions">
-                      <button type="button" class="link" disabled={i === 0} onClick={() => move(i, i - 1)}>
-                        Move up
+                      <button type="button" class="icon-btn" aria-label="Move up" title="Move up" disabled={i === 0} onClick={() => move(i, i - 1)}>
+                        {'↑'}
                       </button>
-                      <button type="button" class="link" disabled={i === items.length - 1} onClick={() => move(i, i + 1)}>
-                        Move down
+                      <button
+                        type="button"
+                        class="icon-btn"
+                        aria-label="Move down"
+                        title="Move down"
+                        disabled={i === items.length - 1}
+                        onClick={() => move(i, i + 1)}
+                      >
+                        {'↓'}
                       </button>
-                      <button type="button" class="link" onClick={() => update((s) => removeAt(s, i))}>
-                        Remove
+                      <button type="button" class="icon-btn" aria-label="Remove" title="Remove" onClick={() => update((s) => removeAt(s, i))}>
+                        {'×'}
                       </button>
                     </span>
-                  </div>
-                  {transition && (
-                    <p class="set-transition muted">
-                      {!transition.to
-                        ? 'Next track is missing from this library: fit unknown.'
-                        : transition.match
-                          ? `${Math.round(transition.match.score * 100)}%: ${transition.match.reasons.join(', ')}`
-                          : 'No direct fit: key or tempo clash.'}
-                    </p>
-                  )}
-                  {vinylNote && <p class="set-transition muted">{vinylNote}</p>}
-                </li>
-              );
-            })}
-          </ol>
-          <button
-            type="button"
-            class="link"
-            onClick={() => {
-              if (!window.confirm('Clear this set? This cannot be undone.')) return;
-              update((s) => ({ ...s, items: [] }));
-            }}
-          >
-            Clear set
-          </button>
-        </>
-      )}
-      </div>
-
-      <aside class="set-aside">
-        <h3>Bridge from A to B</h3>
-        <BridgeTool
-          library={library}
-          notation={notation}
-          pitchRange={pitchRange}
-          onUseRoute={(ids) => {
-            if (items.length > 0 && !window.confirm('Replace the current set with this route? This cannot be undone.')) return;
-            update((s) => ({ ...s, items: ids.map((id) => ({ trackId: id })) }));
-          }}
-        />
-
-        <h3>Health check</h3>
-        <HealthPanel issues={health} />
-
-        <h3>Export</h3>
-        <div class="actions">
-          <button type="button" disabled={tracks.length === 0} onClick={exportXml}>
-            Export rekordbox XML
-          </button>
-          <button type="button" disabled={tracks.length === 0} onClick={exportM3u}>
-            Export M3U8
-          </button>
-          <button type="button" disabled={tracks.length === 0} onClick={exportCsvFile}>
-            Export CSV
-          </button>
-          <button type="button" disabled={tracks.length === 0} onClick={() => window.print()}>
-            Print set list
-          </button>
+                  );
+                  if (!t) {
+                    return (
+                      <li key={key} data-flip={key} class="set-item">
+                        <div class="set-row set-row-missing" {...rowProps}>
+                          <span class="set-row-index">{i + 1}</span>
+                          <span class="set-row-title muted">Track not found in this library</span>
+                          {actions}
+                        </div>
+                      </li>
+                    );
+                  }
+                  return (
+                    <li key={key} data-flip={key} class={dropAt === i ? 'set-item drop-before' : 'set-item'}>
+                      <div
+                        class={t.id === selectedId ? 'set-row current' : 'set-row'}
+                        {...rowProps}
+                        draggable
+                        onClick={(e) => {
+                          if (!(e.target as HTMLElement).closest('button')) props.onSelect(t.id);
+                        }}
+                        onDragStart={() => {
+                          draggedIndex.current = i;
+                        }}
+                        onDragOver={(e) => {
+                          e.preventDefault();
+                          if (!isTrackDrag(e)) return;
+                          e.stopPropagation();
+                          if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy';
+                          const box = (e.currentTarget as HTMLElement).getBoundingClientRect();
+                          setDropAt(e.clientY < box.top + box.height / 2 ? i : i + 1);
+                        }}
+                        onDrop={(e) => {
+                          e.preventDefault();
+                          if (isTrackDrag(e)) {
+                            e.stopPropagation();
+                            const id = e.dataTransfer?.getData(TRACK_DRAG_TYPE);
+                            const at = dropAt ?? i + 1;
+                            setDropAt(null);
+                            if (id) add(id, at);
+                            return;
+                          }
+                          const from = draggedIndex.current;
+                          draggedIndex.current = null;
+                          if (from !== null && from !== i) move(from, i);
+                        }}
+                      >
+                        <span class="set-row-index">{i + 1}</span>
+                        <span class="set-row-key">
+                          {t.key ? (
+                            <>
+                              <KeyGlyph keyCode={t.key} />
+                              <b class="num">{formatKey(t.key, notation)}</b>
+                            </>
+                          ) : (
+                            <span class="muted num">no key</span>
+                          )}
+                        </span>
+                        <span class="set-row-main">
+                          <span class="ellipsis set-row-title">{t.title}</span>
+                          <span class="ellipsis muted set-row-artist">{t.artist}</span>
+                        </span>
+                        <span class="num set-row-bpm">{t.bpm ?? '-'}</span>
+                        <span class="num muted set-row-energy" title="Energy">
+                          {t.energy === undefined ? '' : `E${t.energy}`}
+                        </span>
+                        {actions}
+                      </div>
+                      {transition && <Transition transition={transition} vinylNote={vinylNote} />}
+                      {dropAt === items.length && i === items.length - 1 && <div class="drop-end" />}
+                    </li>
+                  );
+                })}
+              </ol>
+            </div>
+          </div>
         </div>
-      </aside>
+
+        <aside class="set-aside">
+          <div class="set-aside-in">
+            <h3>Bridge from A to B</h3>
+            <BridgeTool
+              library={library}
+              notation={notation}
+              pitchRange={pitchRange}
+              onUseRoute={(ids) => {
+                if (items.length > 0 && !window.confirm('Replace the current set with this route? This cannot be undone.')) return;
+                update((s) => ({ ...s, items: ids.map((id): SetItem => ({ trackId: id })) }));
+              }}
+            />
+
+            <h3>Health check</h3>
+            <HealthPanel issues={health} />
+
+            <h3>Export</h3>
+            <div class="actions">
+              <button type="button" disabled={tracks.length === 0} onClick={exportXml}>
+                Export rekordbox XML
+              </button>
+              <button type="button" disabled={tracks.length === 0} onClick={exportM3u}>
+                Export M3U8
+              </button>
+              <button type="button" disabled={tracks.length === 0} onClick={exportCsvFile}>
+                Export CSV
+              </button>
+              <button type="button" disabled={tracks.length === 0} onClick={() => window.print()}>
+                Print set list
+              </button>
+            </div>
+          </div>
+        </aside>
       </div>
-    </section>
+    </Split>
   );
 }

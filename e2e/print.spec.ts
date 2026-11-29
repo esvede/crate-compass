@@ -29,10 +29,10 @@ for (const scheme of SCHEMES) {
       await expect(page.locator('.dig-stage')).toBeVisible();
       await page.getByRole('tab', { name: 'Set builder' }).click();
 
-      const adder = page.getByLabel('Add a track');
+      const adder = page.getByLabel('Search title or artist');
       for (let i = 0; i < 4; i++) {
         await adder.fill('o');
-        await page.locator('.set-builder > .set-search .pick-list button').nth(i).click();
+        await page.locator('.set-builder .picker-row').nth(i).click();
       }
       await expect(page.locator('.set-row')).toHaveCount(4);
 

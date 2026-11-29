@@ -60,3 +60,11 @@ export function moveItem(set: DjSet, from: number, to: number): DjSet {
   items.splice(Math.max(0, Math.min(items.length, to)), 0, item);
   return { ...set, items };
 }
+
+/** Put a track into the set at `index` (clamped to the ends); the rest move down. */
+export function insertTrack(set: DjSet, trackId: string, index: number): DjSet {
+  const at = Math.max(0, Math.min(set.items.length, index));
+  const items = [...set.items];
+  items.splice(at, 0, { trackId });
+  return { ...set, items };
+}

@@ -13,7 +13,7 @@ await page.getByRole('button', { name: 'Try the demo library' }).click();
 await page.waitForSelector('.dig-stage');
 
 // Dig: a track in the middle, five piles around it.
-await page.locator('.dig-row').nth(2).click();
+await page.locator('.picker-row').nth(2).click();
 await page.waitForTimeout(800);
 await shot('dig');
 
@@ -42,11 +42,13 @@ await page.waitForTimeout(300);
 await shot('wheel');
 
 await page.getByRole('tab', { name: 'Set builder' }).click();
-const adder = page.getByLabel('Add a track');
+const adder = page.getByLabel('Search title or artist');
 for (let i = 0; i < 4; i++) {
   await adder.fill('a');
-  await page.locator('.set-builder .pick-list button').nth(i).click();
+  await page.locator('.set-builder .picker-row').nth(i).click();
 }
+await page.mouse.move(700, 600);
+await page.waitForTimeout(1200);
 await shot('set');
 
 await page.close();

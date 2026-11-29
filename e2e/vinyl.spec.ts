@@ -4,7 +4,7 @@ import { waitForStored } from './persisted';
 
 /** Dig from the first track in the list that has a key: the middle of the board is then that track. */
 async function digFromAKeyedTrack(page: Page): Promise<void> {
-  await page.locator('.dig-row', { has: page.locator('.dig-row-key b') }).first().click();
+  await page.locator('.picker-row', { has: page.locator('.picker-row-key b') }).first().click();
   await expect(page.locator('.dig-centre-title')).toBeVisible();
 }
 
@@ -95,17 +95,17 @@ test('every card says how much pitch it needs on the fader set in the header', a
 
 test('the set builder shows a gentle note to flip the record or change it, never as an error', async ({ page }) => {
   await page.getByRole('tab', { name: 'Set builder' }).click();
-  const adder = page.getByLabel('Add a track');
+  const adder = page.getByLabel('Search title or artist');
 
   await adder.fill('Lunar Embers');
-  await page.locator('.set-builder .pick-list button', { hasText: 'Lunar Embers' }).click();
-  await adder.fill('Stijist Stond: Salt Balcony');
-  await page.locator('.set-builder .pick-list button', { hasText: 'Stijist Stond: Salt Balcony' }).click();
+  await page.locator('.set-builder .picker-row', { hasText: 'Lunar Embers' }).click();
+  await adder.fill('Salt Balcony');
+  await page.locator('.set-builder .picker-row', { hasText: 'Stijist Stond' }).click();
   await expect(page.getByText('Flip to side B.')).toBeVisible();
   await expect(page.locator('.set-transition', { hasText: 'Flip to side B.' })).not.toHaveClass(/warn/);
 
   await adder.fill('Salt Compass');
-  await page.locator('.set-builder .pick-list button', { hasText: 'Salt Compass' }).click();
+  await page.locator('.set-builder .picker-row', { hasText: 'Salt Compass' }).click();
   await expect(page.getByText('Change record.')).toBeVisible();
 });
 
@@ -145,8 +145,8 @@ test('no key lock names both keys when the pitch lands between them', async ({ p
 
 test('quick entry puts a track on a record, with a side and a position', async ({ page }) => {
   await page.getByLabel('Search title or artist').fill('Glass');
-  const row = page.locator('.dig-row').first();
-  const title = (await row.locator('.dig-row-title').innerText()).trim();
+  const row = page.locator('.picker-row').first();
+  const title = (await row.locator('.picker-row-title').innerText()).trim();
   await row.click();
   await openEdit(page);
 

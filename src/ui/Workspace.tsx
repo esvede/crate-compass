@@ -13,6 +13,8 @@ import type { DigSession } from './DigView';
 import { Key } from './Key';
 import { KeyWheelView } from './KeyWheelView';
 import { LibraryView } from './LibraryView';
+import { EMPTY_PICKER_FILTER } from './pickerList';
+import type { PickerFilter } from './pickerList';
 import { RecordView } from './RecordView';
 import { SetBuilderView } from './SetBuilderView';
 import { applyTheme, loadTheme, saveTheme, systemTheme } from './theme';
@@ -50,6 +52,8 @@ export function Workspace(props: { library: Library; onReset: () => void; onLibr
   const [notation, setNotation] = useState<KeyNotation>('number-letter');
   const [pitchRange, setPitchRange] = useState<PitchRange>(DEFAULT_PITCH_RANGE);
   const [set, setSet] = useState<DjSet>(newSet);
+  // The track list on the left is one list on three tabs, so what was typed in it stays when the tab changes.
+  const [pickerFilter, setPickerFilter] = useState<PickerFilter>(EMPTY_PICKER_FILTER);
   const [theme, setTheme] = useState<Theme>(() => loadTheme() ?? systemTheme());
   // The dig lives here and not in the Dig tab, so a look at another tab does not wipe the trail.
   const [digSession, setDigSession] = useState<DigSession>(newDigSession);
@@ -194,7 +198,7 @@ export function Workspace(props: { library: Library; onReset: () => void; onLibr
           {theme === 'dark' ? 'Light' : 'Dark'}
         </button>
       </nav>
-      <div ref={panelRef} id={`panel-${tab}`} role="tabpanel" aria-labelledby={`tab-${tab}`} tabindex={-1}>
+      <div ref={panelRef} id={`panel-${tab}`} class="panel" role="tabpanel" aria-labelledby={`tab-${tab}`} tabindex={-1}>
         {tab === 'dig' && (
           <DigView
             library={library}
@@ -205,13 +209,37 @@ export function Workspace(props: { library: Library; onReset: () => void; onLibr
             onSession={setDigSession}
             pitchRange={pitchRange}
             onLibraryChange={props.onLibraryChange}
+            filter={pickerFilter}
+            onFilter={setPickerFilter}
           />
         )}
         {tab === 'report' && <Report library={library} notation={notation} formatName={FORMAT_NAMES[library.report.format]} onReset={props.onReset} />}
         {tab === 'library' && <LibraryView library={library} notation={notation} selectedId={selectedId} onSelect={selectAndDig} />}
         {tab === 'records' && <RecordView library={library} notation={notation} onSelect={selectAndDig} />}
-        {tab === 'wheel' && <KeyWheelView library={library} notation={notation} selectedId={selectedId} onSelect={setSelectedId} />}
-        {tab === 'set' && <SetBuilderView library={library} notation={notation} pitchRange={pitchRange} set={set} onChange={updateSet} />}
+        {tab === 'wheel' && (
+          <KeyWheelView
+            library={library}
+            notation={notation}
+            pitchRange={pitchRange}
+            selectedId={selectedId}
+            onSelect={setSelectedId}
+            filter={pickerFilter}
+            onFilter={setPickerFilter}
+          />
+        )}
+        {tab === 'set' && (
+          <SetBuilderView
+            library={library}
+            notation={notation}
+            pitchRange={pitchRange}
+            set={set}
+            onChange={updateSet}
+            selectedId={selectedId}
+            onSelect={setSelectedId}
+            filter={pickerFilter}
+            onFilter={setPickerFilter}
+          />
+        )}
       </div>
       <PrintList library={library} set={set} notation={notation} />
     </div>
@@ -332,15 +360,15 @@ function Report(props: { library: Library; notation: KeyNotation; formatName: st
 
       <h2>First tracks</h2>
       <div class="table-wrap">
-        <table>
+        <table class="fixed">
           <thead>
             <tr>
               <th>Title</th>
-              <th>Artist</th>
-              <th>Key</th>
-              <th class="num">BPM</th>
-              <th class="num">Energy</th>
-              <th>Genre</th>
+              <th class="col-artist-fixed">Artist</th>
+              <th class="col-key-fixed">Key</th>
+              <th class="num col-bpm-fixed">BPM</th>
+              <th class="num col-energy col-bpm-fixed">Energy</th>
+              <th class="col-genre col-artist-fixed">Genre</th>
             </tr>
           </thead>
           <tbody>
@@ -350,8 +378,8 @@ function Report(props: { library: Library; notation: KeyNotation; formatName: st
                 <td>{t.artist}</td>
                 <td class="key">{t.key ? <Key keyCode={t.key} label={formatKey(t.key, notation)} /> : ''}</td>
                 <td class="num">{t.bpm ?? ''}</td>
-                <td class="num">{t.energy ?? ''}</td>
-                <td>{t.genre ?? ''}</td>
+                <td class="num col-energy">{t.energy ?? ''}</td>
+                <td class="col-genre">{t.genre ?? ''}</td>
               </tr>
             ))}
           </tbody>

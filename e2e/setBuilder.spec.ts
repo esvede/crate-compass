@@ -1,5 +1,6 @@
 import { fileURLToPath } from 'node:url';
 import { expect, test } from '@playwright/test';
+import type { Locator } from '@playwright/test';
 
 const fixture = (name: string): string => fileURLToPath(new URL(`../tests/fixtures/${name}`, import.meta.url));
 
@@ -11,14 +12,15 @@ test.beforeEach(async ({ page }) => {
 });
 
 test('adds tracks, shows the transition between them, and reorders with the keyboard', async ({ page }) => {
-  const adder = page.getByLabel('Add a track');
+  const adder = page.getByLabel('Search title or artist');
   await adder.fill('a');
-  const results = page.locator('.set-builder .pick-list button');
-  const firstLabel = (await results.first().textContent()) ?? '';
-  const secondLabel = (await results.nth(1).textContent()) ?? '';
+  const results = page.locator('.set-builder .picker-row');
+  const titleOf = async (row: Locator): Promise<string> => ((await row.locator('.picker-row-title').textContent()) ?? '').trim();
+  const firstLabel = await titleOf(results.first());
+  const secondLabel = await titleOf(results.nth(1));
   await results.first().click();
   await adder.fill('a');
-  await page.locator('.set-builder .pick-list button').nth(1).click();
+  await page.locator('.set-builder .picker-row').nth(1).click();
 
   const rows = page.locator('.set-row');
   await expect(rows).toHaveCount(2);
@@ -32,17 +34,17 @@ test('adds tracks, shows the transition between them, and reorders with the keyb
 });
 
 test('removes a track from the set', async ({ page }) => {
-  await page.getByLabel('Add a track').fill('a');
-  await page.locator('.set-builder .pick-list button').first().click();
+  await page.getByLabel('Search title or artist').fill('a');
+  await page.locator('.set-builder .picker-row').first().click();
   await expect(page.locator('.set-row')).toHaveCount(1);
   await page.getByRole('button', { name: 'Remove' }).click();
   await expect(page.locator('.set-row')).toHaveCount(0);
-  await expect(page.getByText('Add tracks above to start building a set.')).toBeVisible();
+  await expect(page.getByText('Add tracks from the list to start building a set.')).toBeVisible();
 });
 
 test('"Clear set" asks first, and dismissing the confirmation keeps the set', async ({ page }) => {
-  await page.getByLabel('Add a track').fill('a');
-  await page.locator('.set-builder .pick-list button').first().click();
+  await page.getByLabel('Search title or artist').fill('a');
+  await page.locator('.set-builder .picker-row').first().click();
   await expect(page.locator('.set-row')).toHaveCount(1);
 
   page.once('dialog', (dialog) => void dialog.dismiss());
@@ -115,8 +117,8 @@ test('a track without a key is told it will never bridge, whatever the length', 
 });
 
 test('print only shows the set list, in black on white, with nothing left taking up space', async ({ page }) => {
-  await page.getByLabel('Add a track').fill('a');
-  await page.locator('.set-builder .pick-list button').first().click();
+  await page.getByLabel('Search title or artist').fill('a');
+  await page.locator('.set-builder .picker-row').first().click();
   await expect(page.locator('.set-row')).toHaveCount(1);
 
   await page.emulateMedia({ media: 'print' });
@@ -134,16 +136,16 @@ test('print only shows the set list, in black on white, with nothing left taking
 test('health check reports a clean set and export buttons produce a file', async ({ page }) => {
   await expect(page.getByText('No issues found: this set is clean.')).toBeVisible();
 
-  await page.getByLabel('Add a track').fill('a');
-  await page.locator('.set-builder .pick-list button').first().click();
+  await page.getByLabel('Search title or artist').fill('a');
+  await page.locator('.set-builder .picker-row').first().click();
 
   const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Export CSV' }).click()]);
   expect(download.suggestedFilename()).toMatch(/\.csv$/);
 });
 
 test('a set pointing at tracks from another library is never reported as clean', async ({ page }) => {
-  await page.getByLabel('Add a track').fill('a');
-  await page.locator('.set-builder > .set-search .pick-list button').first().click();
+  await page.getByLabel('Search title or artist').fill('a');
+  await page.locator('.set-builder .picker-row').first().click();
   await expect(page.locator('.set-row')).toHaveCount(1);
 
   // Import a different library: the set is still there, but its tracks are not.

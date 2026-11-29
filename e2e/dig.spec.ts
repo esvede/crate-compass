@@ -79,11 +79,11 @@ test('flipping a pile brings another card to the front, and clicking one digs on
 
 test('samples are hidden behind a count until you ask for them', async ({ page }) => {
   await importFixture(page);
-  await expect(page.locator('.dig-count')).toHaveText('11 of 12');
+  await expect(page.locator('.picker-count')).toHaveText('11 of 12');
   const pill = page.getByRole('button', { name: 'Samples 1' });
   await expect(pill).toHaveAttribute('aria-pressed', 'false');
   await pill.click();
-  await expect(page.locator('.dig-count')).toHaveText('12 of 12');
+  await expect(page.locator('.picker-count')).toHaveText('12 of 12');
   await expect(page.getByRole('button', { name: /SNARE9/ })).toBeVisible();
 });
 
@@ -252,10 +252,10 @@ for (const { file, rows } of [
     await page.goto('/');
     await page.getByLabel('Library file').setInputFiles(fixture(file));
     await expect(page.locator('.dig-stage')).toBeVisible();
-    await expect(page.locator('.dig-count')).toHaveText(`${rows} of ${rows}`);
+    await expect(page.locator('.picker-count')).toHaveText(`${rows} of ${rows}`);
     await expect(page.getByText('The crate is empty')).toHaveCount(0);
     await expect(page.getByRole('button', { name: /^Samples/ })).toHaveCount(0);
-    await expect(page.locator('.dig-row')).toHaveCount(rows);
+    await expect(page.locator('.picker-row')).toHaveCount(rows);
   });
 }
 
@@ -303,7 +303,7 @@ for (const kind of ['down', 'same'] as const) {
     await page.setViewportSize({ width: 1366, height: 1000 });
     await page.goto('/');
     await page.getByRole('button', { name: 'Try the demo library' }).click();
-    await page.locator('.dig-row').nth(4).click();
+    await page.locator('.picker-row').nth(4).click();
     const pile = page.locator(`.dig-pile[data-pile="${kind}"]`);
     await pile.locator('.dig-pile-head').hover();
     await expect(pile).toHaveClass(/fanned/);
@@ -352,7 +352,7 @@ test('the pile that opens upward stays on the table, and its sentence stays off 
   await page.setViewportSize({ width: 1366, height: 900 });
   await page.goto('/');
   await page.getByRole('button', { name: 'Try the demo library' }).click();
-  await page.locator('.dig-row').nth(4).click();
+  await page.locator('.picker-row').nth(4).click();
   const pile = page.locator('.dig-pile[data-pile="same"]');
   await expect(pile).toHaveClass(/upward/);
   await pile.locator('.dig-pile-head').hover();
@@ -382,7 +382,7 @@ test('on a 1366x768 laptop all five piles are in view without a scroll, all thre
   await page.setViewportSize({ width: 1366, height: 768 });
   await page.goto('/');
   await page.getByRole('button', { name: 'Try the demo library' }).click();
-  await page.locator('.dig-row').nth(4).click();
+  await page.locator('.picker-row').nth(4).click();
   await page.getByRole('button', { name: /Show the three hints/ }).click();
   await expect(page.locator('.dig-hint')).toHaveCount(3);
   await page.mouse.move(2, 2);
@@ -394,15 +394,17 @@ test('on a 1366x768 laptop all five piles are in view without a scroll, all thre
     expect(p.top, `${p.kind} top`).toBeGreaterThanOrEqual(0);
     expect(p.bottom, `${p.kind} bottom`).toBeLessThanOrEqual(768);
   }
-  // There is no room above the table here, so "same" opens downward like the rest.
-  await expect(page.locator('.dig-pile[data-pile="same"]')).not.toHaveClass(/upward/);
+  // There is no room under the bottom row or above the table here: "same" still opens upward, over the
+  // counters and never over the middle, and the bottom row opens upward into the empty cells beside it.
+  for (const kind of ['same', 'relative', 'boost']) await expect(page.locator(`.dig-pile[data-pile="${kind}"]`)).toHaveClass(/upward/);
+  for (const kind of ['up', 'down']) await expect(page.locator(`.dig-pile[data-pile="${kind}"]`)).not.toHaveClass(/upward/);
 });
 
 test('a fan in the bottom row stays on the table, above the footer', async ({ page }) => {
   await page.setViewportSize({ width: 1366, height: 900 });
   await page.goto('/');
   await page.getByRole('button', { name: 'Try the demo library' }).click();
-  await page.locator('.dig-row').nth(4).click();
+  await page.locator('.picker-row').nth(4).click();
   for (const kind of ['relative', 'boost']) {
     const pile = page.locator(`.dig-pile[data-pile="${kind}"]`);
     await pile.locator('.dig-pile-head').hover();
@@ -507,7 +509,7 @@ test.describe('on a phone, with a finger', () => {
     // The demo library: it has records, duplicates and half-tempo tracks, so every tab is full.
     await page.goto('/');
     await page.getByRole('button', { name: 'Try the demo library' }).tap();
-    await page.locator('.dig-row').nth(4).tap();
+    await page.locator('.picker-row').nth(4).tap();
     await page.getByRole('button', { name: 'Settings' }).tap();
     expect(await tooSmall()).toEqual([]);
     await page.locator('.dig-edit-open').tap();

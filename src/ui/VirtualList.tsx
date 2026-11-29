@@ -6,16 +6,22 @@ import type { JSX } from 'preact';
  * Renders only the rows near the viewport, so a 10,000-row list costs the same as a 50-row one.
  * Rows are absolutely positioned inside a spacer sized to the full list, which avoids any reflow
  * on scroll: only the positions of the few rendered rows change.
+ *
+ * The list takes the height its parent gives it and asks for none of its own: the viewport sits
+ * absolutely inside a box that grows to fill the room (`.fill`), so a list of 700 rows never pushes
+ * the page taller and no screen has to guess a height for it.
  */
 export function VirtualList<T>(props: {
   items: readonly T[];
   rowHeight: number;
   getKey: (item: T, index: number) => string | number;
   renderRow: (item: T, index: number) => JSX.Element;
+  /** Something that sits beside a row inside its slot, such as a "+" button. Not part of the row's focus. */
+  renderExtra?: ((item: T, index: number) => JSX.Element | null) | undefined;
   overscan?: number;
   className?: string;
 }): JSX.Element {
-  const { items, rowHeight, getKey, renderRow, overscan = 6 } = props;
+  const { items, rowHeight, getKey, renderRow, renderExtra, overscan = 6 } = props;
   const viewportRef = useRef<HTMLDivElement>(null);
   const [scrollTop, setScrollTop] = useState(0);
   const [viewportHeight, setViewportHeight] = useState(0);
@@ -72,38 +78,37 @@ export function VirtualList<T>(props: {
   }
 
   return (
-    <div
-      ref={viewportRef}
-      class={props.className ? `virtual-list ${props.className}` : 'virtual-list'}
-      onScroll={(e) => setScrollTop(e.currentTarget.scrollTop)}
-    >
-      <div class="virtual-spacer" style={{ height: `${total * rowHeight}px` }}>
-        {items.slice(start, end).map((item, i) => {
-          const index = start + i;
-          const row = renderRow(item, index);
-          const rowKeyDown = (row.props as { onKeyDown?: (e: KeyboardEvent) => void }).onKeyDown;
-          const wrapped = cloneElement(row, {
-            ref: (el: HTMLElement | null) => {
-              if (el) rowElements.current.set(index, el);
-              else rowElements.current.delete(index);
-            },
-            onKeyDown: (e: KeyboardEvent) => {
-              if (e.key === 'ArrowDown') {
-                e.preventDefault();
-                focusIndex(index + 1);
-              } else if (e.key === 'ArrowUp') {
-                e.preventDefault();
-                focusIndex(index - 1);
-              }
-              rowKeyDown?.(e);
-            },
-          });
-          return (
-            <div class="virtual-row" style={{ top: `${index * rowHeight}px`, height: `${rowHeight}px` }} key={getKey(item, index)}>
-              {wrapped}
-            </div>
-          );
-        })}
+    <div class={props.className ? `fill ${props.className}` : 'fill'}>
+      <div ref={viewportRef} class="virtual-list" onScroll={(e) => setScrollTop(e.currentTarget.scrollTop)}>
+        <div class="virtual-spacer" style={{ height: `${total * rowHeight}px` }}>
+          {items.slice(start, end).map((item, i) => {
+            const index = start + i;
+            const row = renderRow(item, index);
+            const rowKeyDown = (row.props as { onKeyDown?: (e: KeyboardEvent) => void }).onKeyDown;
+            const wrapped = cloneElement(row, {
+              ref: (el: HTMLElement | null) => {
+                if (el) rowElements.current.set(index, el);
+                else rowElements.current.delete(index);
+              },
+              onKeyDown: (e: KeyboardEvent) => {
+                if (e.key === 'ArrowDown') {
+                  e.preventDefault();
+                  focusIndex(index + 1);
+                } else if (e.key === 'ArrowUp') {
+                  e.preventDefault();
+                  focusIndex(index - 1);
+                }
+                rowKeyDown?.(e);
+              },
+            });
+            return (
+              <div class="virtual-row" style={{ top: `${index * rowHeight}px`, height: `${rowHeight}px` }} key={getKey(item, index)}>
+                {wrapped}
+                {renderExtra?.(item, index)}
+              </div>
+            );
+          })}
+        </div>
       </div>
     </div>
   );

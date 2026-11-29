@@ -92,9 +92,9 @@ test('a set survives a smaller re-import by id, and honestly reports what is mis
   await expect(page.locator('.dig-stage')).toBeVisible();
 
   await page.getByRole('tab', { name: 'Set builder' }).click();
-  const adder = page.getByLabel('Add a track');
+  const adder = page.getByLabel('Search title or artist');
   await adder.fill('a');
-  await page.locator('.set-builder .pick-list button').first().click();
+  await page.locator('.set-builder .picker-row').first().click();
   await expect(page.locator('.set-row')).toHaveCount(1);
 
   await page.getByRole('tab', { name: 'Report' }).click();

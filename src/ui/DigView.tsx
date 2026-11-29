@@ -12,10 +12,10 @@ import {
   ALL_PER_PILE,
   buildPiles,
   isInTempo,
-  isSampleTrack,
   JUMP_KINDS,
+  kindBetween,
 } from '../core/dig';
-import type { DigCard, JumpKindId, Pile, TempoFilter } from '../core/dig';
+import type { DigCard, JumpKind, JumpKindId, Pile, TempoFilter } from '../core/dig';
 import type { Library, Track } from '../core/types';
 import { keyShiftText, tempoText } from './digText';
 import { plural } from './format';
@@ -23,9 +23,13 @@ import { clampPitch, readPitchOnLeave, readPitchWhileTyping, showPitch } from '.
 import { DEFAULT_DIG_SETTINGS, loadDigSettings, saveDigSettings } from './digSettings';
 import type { DigSettings } from './digSettings';
 import { KeyGlyph } from './Key';
+import type { PickerFilter } from './pickerList';
+import { Split } from './Split';
 import { ManualEntry, recordNames, vinylSummary } from './TrackEdit';
+import { TrackPicker } from './TrackPicker';
+import { stepTrail, trailView } from './trail';
 import { LOW_SCREEN_QUERY, PHONE_QUERY, REDUCED_MOTION_QUERY, TOUCH_QUERY, useMediaQuery } from './useMediaQuery';
-import { VirtualList } from './VirtualList';
+import { createWheelAccumulator } from './wheelFlip';
 
 /**
  * The Dig screen: one track in the middle, and everything that fits after it in five piles, one per
@@ -43,8 +47,10 @@ import { VirtualList } from './VirtualList';
  * never covers the centre or another pile; "same" fans upward for the same reason.
  *
  * A low screen (a laptop at 1366x768) cannot spare the room above the table that the upward fan
- * needs and still show all five piles. There "same" fans downward too, over the middle while the
- * pointer is on it, and the table starts right under the counters.
+ * needs, nor the room under the bottom row that a downward fan needs, and still show all five piles.
+ * There the table starts right under the counters and "same" still fans upward: for as long as the
+ * pointer is on it the fan lies over the counters, which is better than lying over the middle
+ * track. The two piles of the bottom row fan upward too, into the empty cells beside the middle.
  */
 
 interface Place {
@@ -78,11 +84,15 @@ const FAN_STEP_UP = 26;
 /** The room the table keeps above its top row, so the upward fan never leaves the table. */
 export const FAN_UP_REACH = (VISIBLE_FANNED_UP - 1) * FAN_STEP_UP;
 const FLIP_MS = 450;
+/** How many steps of the trail show as chips; the older ones fold into one "+N" chip. */
+const TRAIL_VISIBLE = 5;
+const TRAIL_VISIBLE_PHONE = 3;
 const SPRING = 'cubic-bezier(.2,.8,.2,1)';
 
-/** Which way a pile opens: down on a phone, and down for every pile on a low screen. */
+/** Which way a pile opens: down on a phone, otherwise the way its place on the table leaves room. */
 function pileDirection(kind: JumpKindId, phone: boolean, low: boolean): 1 | -1 {
-  return phone || low ? 1 : PLACES[kind].direction;
+  if (phone) return 1;
+  return low && PLACES[kind].row === 3 ? -1 : PLACES[kind].direction;
 }
 
 /** The room the table keeps under its bottom row, so a fan there never runs over the footer. */
@@ -139,6 +149,8 @@ export function DigView(props: {
   onSession: Dispatch<StateUpdater<DigSession>>;
   pitchRange: PitchRange;
   onLibraryChange: (library: Library) => void;
+  filter: PickerFilter;
+  onFilter: (filter: PickerFilter) => void;
 }): JSX.Element {
   const { library, notation, session, onSession } = props;
   const phone = useMediaQuery(PHONE_QUERY);
@@ -149,8 +161,6 @@ export function DigView(props: {
 
   const [settings, setSettings] = useState<DigSettings>(loadDigSettings);
   const [tempoFilter, setTempoFilter] = useState<TempoFilter>('all');
-  const [search, setSearch] = useState('');
-  const [showSamples, setShowSamples] = useState(false);
   const [offsets, setOffsets] = useState<Record<string, number>>({});
   const [fanned, setFanned] = useState<JumpKindId | null>(null);
   const [activeKind, setActiveKind] = useState<JumpKindId>('same');
@@ -165,6 +175,8 @@ export function DigView(props: {
   /** Set when a dig starts on a phone, so the new middle is scrolled into view once it is drawn. */
   const scrollToCentre = useRef(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  /** The list of the older steps behind the "+N" chip. */
+  const [moreOpen, setMoreOpen] = useState(false);
 
   const stageRef = useRef<HTMLDivElement>(null);
   const centreRef = useRef<HTMLDivElement>(null);
@@ -177,10 +189,10 @@ export function DigView(props: {
   const current = currentId === null ? null : (byId.get(currentId) ?? null);
   const editRef = useRef<HTMLDialogElement>(null);
 
-  // A track picked on another tab (the library list, the records view) starts a dig here.
+  // A track picked on another tab (the library list, the records view, the wheel) starts a new dig here.
   useEffect(() => {
     if (props.selectedId === null || props.selectedId === currentId) return;
-    setTrail((t) => (t.includes(props.selectedId as string) ? t : [...t, props.selectedId as string]));
+    setTrail((t) => stepTrail(t, props.selectedId as string, true));
   }, [props.selectedId]);
 
   // Without key lock the fader moves the key and the tempo together: the piles are dug around the
@@ -202,18 +214,6 @@ export function DigView(props: {
   const saveEdit = (edit: ManualEdit): void => {
     if (current) props.onLibraryChange(applyManualEditToLibrary(library, current.id, edit));
   };
-
-  const samples = useMemo(() => library.tracks.filter(isSampleTrack), [library]);
-  const sampleIds = useMemo(() => new Set(samples.map((t) => t.id)), [samples]);
-
-  const listed = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    return library.tracks.filter((t) => {
-      if (!showSamples && sampleIds.has(t.id)) return false;
-      if (q !== '' && !t.title.toLowerCase().includes(q) && !t.artist.toLowerCase().includes(q)) return false;
-      return true;
-    });
-  }, [library, search, showSamples, sampleIds]);
 
   const kinds = useMemo(
     () => (phone ? ALL_KIND_IDS.filter((id) => settings.kinds.includes(id) && id === activeKind) : settings.kinds),
@@ -239,6 +239,12 @@ export function DigView(props: {
         : piles,
     [phone, piles, current, library, settings, props.pitchRange, tempoFilter, pitch],
   );
+  // Which pile each track of the list falls in, so its row carries the colour and tag of that pile.
+  const fit = useMemo(() => {
+    const map = new Map<string, JumpKind>();
+    for (const pile of allPiles) for (const card of pile.all) map.set(card.track.id, pile.kind);
+    return map;
+  }, [allPiles]);
   const totals = useMemo(
     () => ({
       all: allPiles.reduce((sum, p) => sum + p.all.length, 0),
@@ -277,7 +283,11 @@ export function DigView(props: {
 
   const dismissHint = (index: number): void => setHintsShown((shown) => shown.filter((n) => n !== index));
 
-  const dig = (track: Track, fromCard: HTMLElement | null, kind: JumpKindId | null): void => {
+  /**
+   * Dig from a track. A card of a pile extends the trail; a track from the list starts a new one.
+   * The same track twice in a row is no step at all.
+   */
+  const dig = (track: Track, fromCard: HTMLElement | null, kind: JumpKindId | null, fresh = false): void => {
     if (track.id === currentId) return;
     if (fromCard && kind && !reduced) {
       const title = centreRef.current?.querySelector('.dig-centre-title');
@@ -290,7 +300,8 @@ export function DigView(props: {
         oldText: title?.textContent ?? '',
       };
     }
-    setTrail((t) => [...t, track.id]);
+    setTrail((t) => stepTrail(t, track.id, fresh));
+    setMoreOpen(false);
     setOffsets({});
     setFanned(null);
     uncover(track.id);
@@ -301,6 +312,7 @@ export function DigView(props: {
 
   const goBackTo = (index: number): void => {
     if (index < 0 || index >= trail.length) return;
+    setMoreOpen(false);
     setTrail((t) => t.slice(0, index + 1));
     setOffsets({});
     setFanned(null);
@@ -471,6 +483,23 @@ export function DigView(props: {
     }
   };
 
+  // The trail is one line: the last few steps as chips, the older ones behind a "+N" chip.
+  const { hidden: hiddenSteps } = trailView(trail.length, phone ? TRAIL_VISIBLE_PHONE : TRAIL_VISIBLE);
+
+  // The list of older steps closes on a click elsewhere and on Escape.
+  useEffect(() => {
+    if (!moreOpen) return;
+    const close = (e: Event): void => {
+      if (e instanceof KeyboardEvent ? e.key === 'Escape' : !(e.target as HTMLElement).closest('.dig-more-wrap')) setMoreOpen(false);
+    };
+    document.addEventListener('click', close);
+    document.addEventListener('keydown', close);
+    return () => {
+      document.removeEventListener('click', close);
+      document.removeEventListener('keydown', close);
+    };
+  }, [moreOpen]);
+
   const activeIndex = settings.kinds.indexOf(activeKind);
   const stepKind = (step: number): void => {
     const list = settings.kinds;
@@ -479,59 +508,22 @@ export function DigView(props: {
   };
 
   return (
-    <section class="dig">
-      <div class="dig-library">
-        <label class="dig-search">
-          <span class="visually-hidden">Search title or artist</span>
-          <input
-            type="search"
-            aria-label="Search title or artist"
-            placeholder="Search title or artist"
-            value={search}
-            onInput={(e) => setSearch(e.currentTarget.value)}
-          />
-        </label>
-        <div class="dig-list-head">
-          {samples.length > 0 && (
-            <button
-              type="button"
-              class={showSamples ? 'pill on' : 'pill'}
-              aria-pressed={showSamples}
-              onClick={() => setShowSamples((v) => !v)}
-            >
-              Samples {samples.length}
-            </button>
-          )}
-          <p class="muted dig-count">
-            <b class="num">{listed.length.toLocaleString('en')}</b> of {library.tracks.length.toLocaleString('en')}
-          </p>
-        </div>
-        {listed.length === 0 ? (
-          <p class="muted">
-            Nothing here. {search.trim() === '' ? 'The crate is empty.' : `No title or artist contains "${search.trim()}".`}
-          </p>
-        ) : (
-          <VirtualList
-            className="dig-rows"
-            items={listed}
-            rowHeight={phone ? 52 : 44}
-            getKey={(t) => t.id}
-            renderRow={(t: Track) =>
-              // Called, not nested as an element: the virtual list clones the row to attach its own
-              // ref and key handling, and a ref on a function component would not reach the button.
-              digRow({
-                track: t,
-                notation,
-                current: t.id === currentId,
-                kind: kindOf(current, t, piles),
-                uncovered: uncovered.has(t.id),
-                onPick: () => dig(t, null, null),
-              })
-            }
-          />
-        )}
-      </div>
-
+    <Split
+      name="dig"
+      picker={
+        <TrackPicker
+          library={library}
+          notation={notation}
+          mode="dig"
+          filter={props.filter}
+          onFilter={props.onFilter}
+          currentId={currentId}
+          fit={fit}
+          uncovered={uncovered}
+          onPick={(t) => dig(t, null, null, true)}
+        />
+      }
+    >
       <div class="dig-board">
         {hintsShown.length > 0 && (
           <div class="dig-hints">
@@ -549,22 +541,60 @@ export function DigView(props: {
 
         <nav class="dig-trail" aria-label="Dig trail">
           <span class="dig-trail-label num">trail {trail.length > 0 ? trail.length : ''}</span>
+          {hiddenSteps > 0 && (
+            <span class="dig-more-wrap">
+              <button
+                type="button"
+                class="dig-more"
+                aria-haspopup="true"
+                aria-expanded={moreOpen}
+                title={`${hiddenSteps} older ${plural(hiddenSteps, 'step')}`}
+                onClick={() => setMoreOpen((v) => !v)}
+              >
+                +{hiddenSteps}
+              </button>
+              {moreOpen && (
+                <ul class="dig-more-list" aria-label="Older steps">
+                  {trail.slice(0, hiddenSteps).map((id, i) => {
+                    const t = byId.get(id);
+                    return (
+                      <li key={`${id}-${i}`}>
+                        <button type="button" class="dig-more-item" onClick={() => goBackTo(i)}>
+                          <span class="num dig-more-n">{i + 1}</span>
+                          {t?.key && <KeyGlyph keyCode={t.key} />}
+                          <span class="ellipsis">{t ? t.title : id}</span>
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </span>
+          )}
           {trail.length === 0 ? (
             <span class="muted">your dig route grows here</span>
           ) : (
-            trail.map((id, i) => {
-              const t = byId.get(id);
-              return (
-                <button
-                  key={id}
-                  type="button"
-                  class={i === trail.length - 1 ? 'dig-crumb here' : 'dig-crumb'}
-                  onClick={() => goBackTo(i)}
-                >
-                  {t ? `${t.key ? `${formatKey(t.key, notation)} ` : ''}${t.title}` : id}
-                </button>
-              );
-            })
+            <span class="dig-crumbs">
+              {trail.slice(hiddenSteps).map((id, n) => {
+                const i = hiddenSteps + n;
+                const t = byId.get(id);
+                const kind = i > 0 ? kindBetween(byId.get(trail[i - 1] as string)?.key, t?.key) : null;
+                return (
+                  <button
+                    key={`${id}-${i}`}
+                    type="button"
+                    class={i === trail.length - 1 ? 'dig-crumb here' : 'dig-crumb'}
+                    data-kind={kind?.id}
+                    title={t ? t.title : id}
+                    aria-current={i === trail.length - 1 ? 'step' : undefined}
+                    onClick={() => goBackTo(i)}
+                  >
+                    {t?.key && <KeyGlyph keyCode={t.key} />}
+                    <span class="ellipsis">{t ? `${t.key ? `${formatKey(t.key, notation)} ` : ''}${t.title}` : id}</span>
+                  </button>
+                );
+              })}
+            </span>
           )}
           {trail.length > 1 && (
             <button type="button" class="pill dig-back" onClick={() => goBackTo(trail.length - 2)}>
@@ -783,7 +813,7 @@ export function DigView(props: {
           )}
         </div>
       </div>
-    </section>
+    </Split>
   );
 }
 
@@ -867,50 +897,6 @@ function pitchLine(key: NonNullable<Track['key']>, pitch: number, notation: KeyN
   return `At ${formatPitch(pitch)} this lands in ${formatKey(result.key, notation)}.`;
 }
 
-/** Which pile a library row belongs to right now, so the row can carry the same colour and label. */
-function kindOf(current: Track | null, track: Track, piles: readonly Pile[]): Pile['kind'] | null {
-  if (!current || current.id === track.id) return null;
-  for (const pile of piles) if (pile.all.some((c) => c.track.id === track.id)) return pile.kind;
-  return null;
-}
-
-function digRow(props: {
-  track: Track;
-  notation: KeyNotation;
-  current: boolean;
-  kind: Pile['kind'] | null;
-  uncovered: boolean;
-  onPick: () => void;
-}): JSX.Element {
-  const { track, kind } = props;
-  const classes = ['dig-row'];
-  if (props.current) classes.push('current');
-  if (kind) classes.push('related');
-  return (
-    <button type="button" class={classes.join(' ')} data-kind={kind?.id} onClick={props.onPick}>
-      <span class="dig-row-main">
-        <span class="ellipsis dig-row-title">
-          {track.title}
-          {kind && <span class="num dig-row-tag">{kind.tag}</span>}
-          {props.uncovered && !props.current && <span class="dig-row-dot" title="uncovered" />}
-        </span>
-        <span class="ellipsis muted dig-row-artist">{track.artist}</span>
-      </span>
-      <span class="num dig-row-bpm">{track.bpm ?? '-'}</span>
-      <span class="dig-row-key">
-        {track.key ? (
-          <>
-            <KeyGlyph keyCode={track.key} />
-            <b class="num">{formatKey(track.key, props.notation)}</b>
-          </>
-        ) : (
-          <span class="muted num">-</span>
-        )}
-      </span>
-    </button>
-  );
-}
-
 function PileView(props: {
   pile: Pile;
   notation: KeyNotation;
@@ -937,6 +923,8 @@ function PileView(props: {
   const open = props.fanned;
   const size = pile.shown.length;
   const drag = useRef({ active: false, moved: false, x: 0, y: 0, taken: 0 });
+  /** Adds up the wheel's deltas: a trackpad's dozens of small events are one notch, not dozens of flips. */
+  const wheel = useRef(createWheelAccumulator());
   /**
    * The kind of pointer that last pressed on this pile. A finger has no hover: a tap sends a
    * compatibility mouseover before its click, and opening the fan on that moved another card under
@@ -1076,7 +1064,8 @@ function PileView(props: {
       onWheel={(e) => {
         if (size < 2) return;
         e.preventDefault();
-        props.onFlip(Math.sign(e.deltaY) || 1);
+        const step = wheel.current.push(e.deltaY, e.deltaMode, performance.now());
+        if (step !== 0) props.onFlip(step);
       }}
       onPointerDown={(e) => {
         pointer.current = e.pointerType;
