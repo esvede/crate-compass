@@ -2,9 +2,11 @@
 
 All notable changes to Crate Compass.
 
-## Unreleased
+## 1.0.0 - 2026-11-30
 
-Work towards 0.10.0: one app, built from the same parts on every tab, and Dig as five columns.
+The first stable release. Crate Compass is now one app: every tab is built from the same parts, and Dig, the main
+screen, shows every track that fits after the selected one at once, in five columns. What follows is everything that
+changed since 0.9.0.
 
 - **Dig in five columns.** The piles are gone. Under a slim bar for the selected track (the key mark at about 32px, then
   title, artist, BPM, genre and "Edit key and BPM" on one line) five columns stand side by side in the order of the wheel:

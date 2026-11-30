@@ -5,6 +5,8 @@ after it stands in five columns side by side, one per kind of jump on the key wh
 scroll a column to dig deeper, click a card and it becomes the selected track. Everything runs in your browser: nothing
 is uploaded, no accounts, no tracking.
 
+This is version 1.0, the first stable release. The [changelog](CHANGELOG.md) lists what it brings.
+
 ![The Dig screen](docs/screenshots/dig.png)
 
 ## What it does
