@@ -26,6 +26,16 @@ function openDb(): Promise<IDBDatabase> {
   });
 }
 
+/** Whether this browser lets the page keep data at all: a private window or blocked site data says no, and the app says so. */
+export async function canStoreData(): Promise<boolean> {
+  try {
+    (await openDb()).close();
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 async function withStore<T>(storeName: string, mode: IDBTransactionMode, run: (store: IDBObjectStore) => IDBRequest<T>): Promise<T> {
   const db = await openDb();
   try {

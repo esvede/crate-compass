@@ -4,7 +4,7 @@ import { CSV_FIELDS, ImportError } from '../import';
 import type { CsvField, CsvMapping, CsvTable } from '../import';
 import type { WorkerRequest, WorkerResponse } from '../import/worker';
 import type { Library } from '../core/types';
-import { clearAll, loadLibrary, saveLibrary } from '../storage/db';
+import { canStoreData, clearAll, loadLibrary, saveLibrary } from '../storage/db';
 import { DIG_SETTINGS_KEY, TIPS_KEY } from './digSettings';
 import { THEME_KEY } from './theme';
 import { plural } from './format';
@@ -62,13 +62,20 @@ function useImportWorker(): (request: WorkerRequest, onProgress: (stage: string)
 export function App(): JSX.Element {
   const [view, setView] = useState<View>({ step: 'start' });
   const [error, setError] = useState<string | null>(null);
+  const [canStore, setCanStore] = useState(true);
   const runWorker = useImportWorker();
 
   useEffect(() => {
+    void canStoreData().then(setCanStore);
+  }, []);
+
+  useEffect(() => {
     // Only take over the screen if the DJ has not already started something while this loaded.
-    void loadLibrary().then((library) => {
-      if (library) setView((v) => (v.step === 'start' ? { step: 'done', library } : v));
-    });
+    void loadLibrary()
+      .then((library) => {
+        if (library) setView((v) => (v.step === 'start' ? { step: 'done', library } : v));
+      })
+      .catch(() => undefined);
   }, []);
 
   const setStage = (stage: string): void => setView((v) => (v.step === 'importing' ? { step: 'importing', stage } : v));
@@ -163,7 +170,9 @@ export function App(): JSX.Element {
         </p>
       )}
       <footer class="muted">
-        Your library stays in this browser. Nothing is uploaded.{' '}
+        {canStore
+          ? 'Your library stays in this browser. Nothing is uploaded.'
+          : 'This browser will not keep your library for this page, so it is gone when you close the tab. Allow site data for it, or use a normal window.'}{' '}
         <button type="button" class="link" onClick={() => void clearMyData()}>
           Clear my data
         </button>

@@ -2,6 +2,15 @@
 
 All notable changes to Crate Compass.
 
+## 1.1.0 - 2026-11-30
+
+- **An offline package.** One file, "Crate Compass.html", that opens by double-click from your disk, in Chrome, Edge and
+  Firefox: no install, no server and no internet. The script, the styles and the typefaces are inside it, the import
+  runs in the background as before, and the page refuses every request to the outside. It comes in a zip with the
+  licences and a short read me. Your collection and sets stay in the browser you use, on that computer.
+- **A calm note when a browser will not keep data** (a private window, or site data blocked): the footer says that the
+  library is gone when the tab closes, and the app keeps working for the session.
+
 ## 1.0.0 - 2026-11-30
 
 The first stable release. Crate Compass is now one app: every tab is built from the same parts, and Dig, the main

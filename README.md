@@ -5,7 +5,7 @@ after it stands in five columns side by side, one per kind of jump on the key wh
 scroll a column to dig deeper, click a card and it becomes the selected track. Everything runs in your browser: nothing
 is uploaded, no accounts, no tracking.
 
-This is version 1.0, the first stable release. The [changelog](CHANGELOG.md) lists what it brings.
+This is version 1.1. The [changelog](CHANGELOG.md) lists what it brings.
 
 ![The Dig screen](docs/screenshots/dig.png)
 
@@ -69,6 +69,14 @@ on the start screen, or pick it with the button. Nothing leaves your machine.
 
 No key or no BPM on a track is not fatal: the import report lists what is missing, and you can type a key or a BPM in
 by hand with "Edit key and BPM" under the track in the middle of the Dig screen.
+
+## Offline use
+
+For a DJ without internet on the laptop and without a wish to install anything: `npm run build:offline` makes
+`dist-offline/Crate Compass.html`, one file that opens by double-click in Chrome, Edge or Firefox, and a zip around it
+(`crate-compass-offline-1.1.zip`) with the licences and a short read me. The page makes no request at all. Your library
+and sets are kept by the browser you open it in, on that computer: use the same browser each time, and make a back-up of
+your sets with the export buttons. In a private window, or with site data blocked, nothing can be kept and the footer says so.
 
 ## Development
 
