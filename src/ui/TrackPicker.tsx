@@ -39,7 +39,7 @@ export function TrackPicker(props: {
   const adding = mode === 'set';
 
   return (
-    <div class="picker" data-mode={mode}>
+    <div class="picker" data-mode={mode} style={{ '--key-col': notation === 'musical' ? '92px' : '68px' }}>
       <label class="picker-search">
         <span class="visually-hidden">Search title or artist</span>
         <input

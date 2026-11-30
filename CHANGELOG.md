@@ -2,6 +2,22 @@
 
 All notable changes to Crate Compass.
 
+## 1.2.0 - 2026-11-30
+
+- **The app fits the window.** The whole app, header, work area, footer and the Legend button, stands inside the window
+  with a little room all round, at 1920x1080, 1366x768 and 1280x720, in the light and the dark theme, with the demo and
+  with a library of 750 tracks or more. The Legend button is now the right end of the footer, in the frame of the app,
+  and its card opens on the same edge. The page itself never scrolls: the Report and the Records scroll inside their own
+  surface, like the lists of the other tabs, so nothing shifts sideways when you open them.
+- **Keys fit in every notation.** In "Musical (A minor)" the key of a track no longer runs off the edge of the track list
+  or against its scrollbar: the key column is as wide as the longest key of the notation in use, and the Report has room
+  for it too.
+- **A cleaner key wheel.** The rings are further apart, so the bars no longer run under the labels of the inner ring.
+  The ring round the selected key is a box round its label instead of a circle through it, and a hovered key is
+  outlined without growing. The line "selected, the wheel shows what mixes from it" is gone.
+- **A tidier header.** The buttons on the right (Key notation, Pitch range, Light) stand on the line under the menu,
+  as tall as the menu row, with no gap above the line.
+
 ## 1.1.0 - 2026-11-30
 
 - **An offline package.** One file, "Crate Compass.html", that opens by double-click from your disk, in Chrome, Edge and

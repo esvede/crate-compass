@@ -64,14 +64,14 @@ export function RecordView(props: { library: Library; notation: KeyNotation; onS
   const groups = useMemo(() => groupByRelease(props.library.tracks), [props.library]);
   if (groups.length === 0) {
     return (
-      <section>
+      <section class="scroll-section">
         <p class="lead">Tracks grouped by the record they belong to, with side, position and RPM.</p>
         <p class="muted">No vinyl tracks in this library. Import a Discogs collection CSV, or add vinyl fields to a track.</p>
       </section>
     );
   }
   return (
-    <section>
+    <section class="scroll-section">
       <p class="lead">Tracks grouped by the record they belong to, with side, position and RPM.</p>
       <p class="muted">
         {groups.length} {plural(groups.length, 'record')}

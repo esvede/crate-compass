@@ -184,7 +184,7 @@ main {
   max-width: 1760px;
   width: 100%;
   margin: 0 auto;
-  padding: var(--space-2) var(--space-3) 4px;
+  padding: var(--space-2) var(--space-3) 12px;
   min-height: 100vh;
   min-height: 100dvh;
   display: flex;
@@ -488,12 +488,21 @@ ul {
 }
 
 footer {
+  position: relative;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
   margin-top: 6px;
   font-size: 0.8125rem;
   color: var(--ink-2);
   border-top: 1px solid var(--line);
-  /* The right end is where the legend button sits. */
-  padding: 4px 96px 4px 0;
+  padding: 6px 0 0;
+}
+
+.footer-text {
+  margin: 0;
 }
 
 /* Importing state */
@@ -538,6 +547,37 @@ footer {
   min-height: 0;
 }
 
+/* The work screen is exactly as tall as the window (not on a phone, where the page scrolls as it always did):
+   the header and the footer take what they need, the work area takes the rest and scrolls inside itself only
+   when a tab really is taller (the Report and the Records have a surface of their own for that). The page never
+   scrolls, so nothing on it ever moves sideways when a tab opens. */
+@media (min-width: 701px) {
+  main.has-workspace {
+    height: 100vh;
+    height: 100dvh;
+    min-height: 0;
+  }
+
+  main.has-workspace > .workspace {
+    flex: 1 1 0;
+  }
+
+  main.has-workspace .panel {
+    flex: 1 1 0;
+    overflow-y: auto;
+    overflow-x: hidden;
+  }
+
+  main.has-workspace .panel > .scroll-section {
+    flex: 1 1 0;
+    min-height: 0;
+    overflow-y: auto;
+    /* Room between the text and the scrollbar, and the scrollbar does not move the text when it appears. */
+    scrollbar-gutter: stable;
+    padding-right: var(--space-1);
+  }
+}
+
 .tabs {
   display: flex;
   flex-wrap: wrap;
@@ -578,6 +618,18 @@ footer {
 
 .notation-picker {
   margin-left: auto;
+}
+
+/* The buttons on the right stand on the line under the menu: as tall as the menu row, their bottom edge is the
+   line itself, with no gap above it. The toggle is square like the lists beside it. */
+.tabs > select,
+.tabs > .theme-toggle {
+  align-self: stretch;
+  margin-bottom: -1px;
+}
+
+.tabs > .theme-toggle {
+  border-radius: 0;
 }
 
 .notation-picker,
@@ -807,8 +859,8 @@ button.grid-row:focus-visible {
 }
 
 /* A segment is its own hover and selection: it fills in the colour of its jump from the selected
-   track, glows and lifts a little outward. There is no box round it: the focus ring of a path is its
-   bounding rectangle, so the browser outline is off and the focus shows on the segment itself. */
+   track and glows. It does not move: a wedge that grows outward would run its edge through the labels.
+   There is no box round it: the focus ring of a path is its bounding rectangle, so the browser outline is off and the focus shows on the segment itself. */
 .wheel-segment {
   --kind-colour: var(--focus);
   fill: transparent;
@@ -817,7 +869,7 @@ button.grid-row:focus-visible {
   cursor: pointer;
   outline: none;
   -webkit-tap-highlight-color: transparent;
-  transform-origin: 210px 210px;
+  transform-origin: 232px 232px;
   transition:
     fill 0.18s ease,
     stroke 0.18s ease,
@@ -849,7 +901,6 @@ button.grid-row:focus-visible {
 .wheel-segment.lit {
   fill: color-mix(in oklab, var(--kind-colour) 20%, transparent);
   stroke: var(--kind-colour);
-  transform: scale(1.035);
   filter: drop-shadow(0 0 7px color-mix(in oklab, var(--kind-colour) 60%, transparent));
 }
 
@@ -857,7 +908,6 @@ button.grid-row:focus-visible {
   fill: color-mix(in oklab, var(--kind-colour) 26%, transparent);
   stroke: var(--kind-colour);
   stroke-width: 2;
-  transform: scale(1.035);
 }
 
 .wheel-segment:focus-visible {
@@ -897,17 +947,19 @@ button.grid-row:focus-visible {
   font-weight: 700;
 }
 
-/* The ring around the selected key glides to the next one instead of jumping. */
+/* The ring around the selected key is a box round its label; it glides to the next one instead of jumping. */
 .wheel-cur-dot {
   fill: none;
   stroke: var(--same);
-  stroke-width: 2;
+  stroke-width: 1.5;
   pointer-events: none;
-  transition: transform 0.5s cubic-bezier(0.2, 0.8, 0.2, 1);
+  transition:
+    transform 0.5s cubic-bezier(0.2, 0.8, 0.2, 1),
+    width 0.5s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
 .wheel-centre {
-  transform-origin: 210px 210px;
+  transform-origin: 232px 232px;
   animation: wheel-centre-in 0.36s cubic-bezier(0.2, 0.8, 0.2, 1) both;
 }
 
@@ -1571,13 +1623,14 @@ button.picker-add:focus-visible {
 
 button.picker-row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 54px 68px;
+  /* The key column is as wide as the longest key of the notation in use (--key-col, set by the list). */
+  grid-template-columns: minmax(0, 1fr) 54px var(--key-col, 68px);
   gap: var(--space-1);
   align-items: center;
   width: 100%;
   height: 100%;
   /* Room for the bar that marks the chosen row, so it never sits on the first letter. */
-  padding: 0 0 0 10px;
+  padding: 0 10px 0 10px;
   background: none;
   border: none;
   border-bottom: 1px solid var(--line-2);
@@ -3186,7 +3239,7 @@ button.key-row:not(.related) .key-row-tempo {
 }
 
 .table-wrap table.fixed .col-key-fixed {
-  width: 92px;
+  width: 124px;
 }
 
 .table-wrap table.fixed .col-bpm-fixed {
@@ -3346,18 +3399,16 @@ button.key-row:not(.related) .key-row-tempo {
    colour and mark. It is over the page only while it is open.
    --------------------------------------------------------------------------------------------- */
 
+/* The button is the right end of the footer, in the frame of the app; the card opens above it, on the same edge. */
 .legend-btn {
-  position: fixed;
-  right: var(--space-2);
-  bottom: 6px;
-  z-index: 40;
+  flex: none;
   background: var(--bg);
 }
 
 .legend-card {
-  position: fixed;
-  right: var(--space-2);
-  bottom: 48px;
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 8px);
   z-index: 41;
   width: min(940px, calc(100vw - 2 * var(--space-2)));
   max-height: calc(100dvh - 72px);
@@ -3561,7 +3612,20 @@ button.key-row:not(.related) .key-row-tempo {
 }
 
 @media (max-width: 700px) {
+  /* On a phone the page scrolls, so the button and the card stay fixed to the window. */
+  footer {
+    padding-right: 96px;
+  }
+
+  .legend-btn {
+    position: fixed;
+    right: var(--space-2);
+    bottom: 6px;
+    z-index: 40;
+  }
+
   .legend-card {
+    position: fixed;
     left: var(--space-1);
     right: var(--space-1);
     width: auto;

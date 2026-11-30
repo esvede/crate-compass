@@ -13,8 +13,8 @@ import { KeyGlyph } from './Key';
 export function NowBlock(props: {
   track: Track | null;
   notation: KeyNotation;
-  /** Small line above the key: what this track is for on the screen it is shown on. */
-  eyebrow: string;
+  /** Small line above the title: what this track is for on the screen it is shown on. Left out where the screen says it itself. */
+  eyebrow?: string;
   /** What to say while nothing is selected. */
   empty: ComponentChildren;
 }): JSX.Element {
@@ -33,7 +33,7 @@ export function NowBlock(props: {
         <span class="num">{track.key ? formatKey(track.key, notation) : 'no key'}</span>
       </div>
       <div class="now-text" key={`text-${track.id}`}>
-        <p class="dig-eyebrow num">{props.eyebrow}</p>
+        {props.eyebrow !== undefined && <p class="dig-eyebrow num">{props.eyebrow}</p>}
         <h2 class="now-title">{track.title}</h2>
         <p class="now-artist">{track.artist}</p>
         <p class="now-bpm num">

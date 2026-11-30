@@ -10,6 +10,7 @@ import { loadSets, loadSettings, saveSets, saveSettings } from '../storage/db';
 import { plural, trackLabel, trackMeta } from './format';
 import { DigView, newDigSession } from './DigView';
 import type { DigSession } from './DigView';
+import { Footer } from './Footer';
 import { Key } from './Key';
 import { KeyWheelView } from './KeyWheelView';
 import { Legend } from './Legend';
@@ -37,7 +38,13 @@ function newSet(): DjSet {
   return { id: newId(), name: 'My set', items: [] };
 }
 
-export function Workspace(props: { library: Library; onReset: () => void; onLibraryChange: (library: Library) => void }): JSX.Element {
+export function Workspace(props: {
+  library: Library;
+  onReset: () => void;
+  onLibraryChange: (library: Library) => void;
+  canStore: boolean;
+  onClear: () => void;
+}): JSX.Element {
   const { library } = props;
   const [tab, setTab] = useState<Tab>('dig');
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -234,7 +241,9 @@ export function Workspace(props: { library: Library; onReset: () => void; onLibr
         )}
       </div>
       <PrintList library={library} set={set} notation={notation} />
-      <Legend pitchRange={pitchRange} />
+      <Footer canStore={props.canStore} onClear={props.onClear}>
+        <Legend pitchRange={pitchRange} />
+      </Footer>
     </div>
   );
 }
@@ -284,7 +293,7 @@ function Report(props: { library: Library; notation: KeyNotation; formatName: st
   };
   if (library.tracks.length === 0) {
     return (
-      <section>
+      <section class="scroll-section">
         <h2>{library.name}</h2>
         <p class="muted">Import report: {props.formatName}</p>
         <p>No tracks found in this file.</p>
@@ -301,7 +310,7 @@ function Report(props: { library: Library; notation: KeyNotation; formatName: st
     );
   }
   return (
-    <section>
+    <section class="scroll-section">
       <h2>{library.name}</h2>
       <p class="muted">Import report: {props.formatName}</p>
       <dl class="stats">

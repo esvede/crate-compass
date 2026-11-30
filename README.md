@@ -20,7 +20,7 @@ your computer.
 For the laptop in the booth, without internet:
 
 1. Go to the [latest release](https://github.com/esvede/crate-compass/releases/latest) and download
-   `crate-compass-offline-1.1.zip` (under Assets).
+   `crate-compass-offline-1.2.zip` (under Assets).
 2. Unzip it.
 3. Double-click **Crate Compass.html**. It opens in your browser (Chrome, Edge or Firefox). No install, no internet.
 

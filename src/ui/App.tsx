@@ -8,6 +8,7 @@ import { canStoreData, clearAll, loadLibrary, saveLibrary } from '../storage/db'
 import { DIG_SETTINGS_KEY, TIPS_KEY } from './digSettings';
 import { THEME_KEY } from './theme';
 import { plural } from './format';
+import { Footer } from './Footer';
 import { Workspace } from './Workspace';
 
 const FIELD_NAMES: Record<CsvField, string> = {
@@ -150,7 +151,7 @@ export function App(): JSX.Element {
   };
 
   return (
-    <main>
+    <main class={view.step === 'done' ? 'has-workspace' : undefined}>
       <h1>Crate Compass</h1>
       {view.step === 'start' && <Start onFile={openFile} onDemo={openDemo} />}
       {view.step === 'importing' && <Importing stage={view.stage} />}
@@ -163,20 +164,21 @@ export function App(): JSX.Element {
           onConfirm={() => void confirmCsv(view.table, view.mapping, view.name)}
         />
       )}
-      {view.step === 'done' && <Workspace library={view.library} onReset={reset} onLibraryChange={updateLibrary} />}
+      {view.step === 'done' && (
+        <Workspace
+          library={view.library}
+          onReset={reset}
+          onLibraryChange={updateLibrary}
+          canStore={canStore}
+          onClear={() => void clearMyData()}
+        />
+      )}
       {error && (
         <p class="error" role="alert">
           {error}
         </p>
       )}
-      <footer class="muted">
-        {canStore
-          ? 'Your library stays in this browser. Nothing is uploaded.'
-          : 'This browser will not keep your library for this page, so it is gone when you close the tab. Allow site data for it, or use a normal window.'}{' '}
-        <button type="button" class="link" onClick={() => void clearMyData()}>
-          Clear my data
-        </button>
-      </footer>
+      {view.step !== 'done' && <Footer canStore={canStore} onClear={() => void clearMyData()} />}
     </main>
   );
 }

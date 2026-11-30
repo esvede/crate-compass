@@ -87,13 +87,20 @@ export interface WheelLayout {
   outerR: number;
 }
 
-/** Half the width of the band a key's wedge and tick live in, centred on its ring radius. */
-export const BAND_HALF = 28;
+/**
+ * How far a key's wedge reaches inward and outward from the ring its label sits on. The room outside the label
+ * belongs to the bar (the tick) of the key: a label of eight characters in the wheel's type reaches about 27 units
+ * to either side of its ring where the wheel is at its widest (three and nine o'clock), so a bar that starts 31
+ * units out never runs under a label, and the wedge of the inner ring ends where the wedge of the outer ring begins.
+ */
+export const BAND_IN = 28;
+export const BAND_OUT = 45;
 
 /** A tick's radial length at weight 0 and at weight 1 (weight is a key's track count over the
- * library's busiest key). Never zero: an empty key still reads as a key, just a bare sliver. */
+ * library's busiest key). Never zero: an empty key still reads as a key, just a bare sliver. The longest bar
+ * ends 31 units out from the ring, beyond the reach of the widest label. */
 const TICK_MIN = 3;
-const TICK_MAX = 20;
+const TICK_MAX = BAND_OUT - 31;
 
 const ringRadius = (mode: KeyCode['mode'], layout: WheelLayout): number => (mode === 'minor' ? layout.innerR : layout.outerR);
 
@@ -125,10 +132,10 @@ function wedgePath(layout: WheelLayout, start: number, end: number, rInner: numb
 
 /** SVG path for the full wedge of one key's segment: a transparent click and focus target the size
  * of its whole band, centred on its ring radius. The visible mark for a key is drawn by tickPath. */
-export function segmentPath(key: KeyCode, layout: WheelLayout, ringWidth = BAND_HALF * 2): string {
+export function segmentPath(key: KeyCode, layout: WheelLayout, bandIn = BAND_IN, bandOut = BAND_OUT): string {
   const { start, end } = segmentAngles(key);
   const r = ringRadius(key.mode, layout);
-  return wedgePath(layout, start, end, r - ringWidth / 2, r + ringWidth / 2);
+  return wedgePath(layout, start, end, r - bandIn, r + bandOut);
 }
 
 /**
@@ -140,7 +147,7 @@ export function segmentPath(key: KeyCode, layout: WheelLayout, ringWidth = BAND_
 export function tickPath(key: KeyCode, layout: WheelLayout, weight: number): string {
   const { start, end } = segmentAngles(key);
   const r = ringRadius(key.mode, layout);
-  const outer = r + BAND_HALF;
+  const outer = r + BAND_OUT;
   const length = TICK_MIN + (TICK_MAX - TICK_MIN) * Math.max(0, Math.min(1, weight));
   return wedgePath(layout, start + 0.02, end - 0.02, outer - length, outer);
 }

@@ -6,7 +6,7 @@ import { fitIndex, kindBetween, tempoFit } from '../core/dig';
 import type { JumpKind } from '../core/dig';
 import { keyRelation, SAFE_SCORE } from '../core/matcher';
 import type { PitchRange } from '../core/pitch';
-import { ALL_KEYS, BAND_HALF, bestConnections, buildWheelData, keyId, keyPoint, segmentPath, tickPath } from '../core/wheel';
+import { ALL_KEYS, BAND_IN, BAND_OUT, bestConnections, buildWheelData, keyId, keyPoint, segmentPath, tickPath } from '../core/wheel';
 import type { KeyCode, Library, Track } from '../core/types';
 import { tempoText } from './digText';
 import { plural } from './format';
@@ -17,7 +17,14 @@ import { Split } from './Split';
 import { TrackPicker } from './TrackPicker';
 import { VirtualList } from './VirtualList';
 
-const LAYOUT = { center: 210, innerR: 100, outerR: 165 };
+// The two rings are as far apart as a label, a bar and a label need (see BAND_IN and BAND_OUT in core/wheel.ts).
+const LAYOUT = { center: 232, innerR: 110, outerR: 183 };
+const VIEW = LAYOUT.center * 2;
+
+/** The ring round the selected key is a box round its label, as wide as the label is and with air on every side. */
+const GLYPH_W = 6.6;
+const RING_H = 17;
+const ringWidth = (label: string): number => Math.round(label.length * GLYPH_W + 12);
 
 /** How a key relates to the selected track's key: the tick, its label and any line to it all follow
  * this, so colour is never the only signal (the current key also gets a ring around its label, the
@@ -71,10 +78,11 @@ export function KeyWheelView(props: {
   }, [library, shownKey, selectedTrack, pitchRange]);
 
   const keyLabel = (key: KeyCode): string => formatKey(key, notation);
-  const hub = LAYOUT.innerR - BAND_HALF;
-  const bandGap = (LAYOUT.innerR + LAYOUT.outerR) / 2;
-  const outerEdge = LAYOUT.outerR + BAND_HALF;
+  const hub = LAYOUT.innerR - BAND_IN;
+  const bandGap = LAYOUT.innerR + BAND_OUT;
+  const outerEdge = LAYOUT.outerR + BAND_OUT;
   const curPoint = selectedTrack?.key ? keyPoint(selectedTrack.key, LAYOUT) : null;
+  const curWidth = selectedTrack?.key ? ringWidth(keyLabel(selectedTrack.key)) : 0;
 
   return (
     <Split
@@ -95,7 +103,6 @@ export function KeyWheelView(props: {
       <NowBlock
         track={selectedTrack}
         notation={notation}
-        eyebrow="selected, the wheel shows what mixes from it"
         empty={
           <>
             <b>Pick any track in the list.</b> Its key lights up on the wheel, and the keys that mix from it show in colour.
@@ -107,7 +114,7 @@ export function KeyWheelView(props: {
           <div class="wheel-stage">
             <svg
               class="wheel-svg"
-              viewBox="0 0 420 420"
+              viewBox={`0 0 ${VIEW} ${VIEW}`}
               role="img"
               aria-label={
                 selectedTrack?.key
@@ -188,12 +195,16 @@ export function KeyWheelView(props: {
                   );
                 })}
                 {curPoint && (
-                  <circle
-                    cx={0}
-                    cy={0}
-                    r={16}
+                  <rect
+                    x={0}
+                    y={0}
+                    rx={4}
                     class="wheel-cur-dot"
-                    style={{ transform: `translate(${curPoint.x.toFixed(1)}px, ${curPoint.y.toFixed(1)}px)` }}
+                    style={{
+                      width: `${curWidth}px`,
+                      height: `${RING_H}px`,
+                      transform: `translate(${(curPoint.x - curWidth / 2).toFixed(1)}px, ${(curPoint.y - RING_H / 2).toFixed(1)}px)`,
+                    }}
                   />
                 )}
               </g>
