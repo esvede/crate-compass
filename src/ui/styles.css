@@ -1458,29 +1458,13 @@ button.pick-hit:hover {
 }
 
 /* ---------------------------------------------------------------------------------------------
-   The Dig screen: the library on the left, the table on the right. On the table one track sits in
-   the middle and five piles stand around it, each on the spot of its jump on the wheel. The piles
-   are grid-placed (see DigView.tsx) so they stay close around the centre at any width, and every
-   fan opens into a cell that is left empty on purpose.
+   The Dig screen: the library on the left, the board on the right. On the board the selected track
+   sits in a slim bar and five columns stand side by side under it, one per jump on the wheel, each
+   with all its cards at once (see DigView.tsx).
    --------------------------------------------------------------------------------------------- */
 
-.dig {
-  --card-w: clamp(240px, 22vw, 300px);
-}
-
-@media (max-width: 1500px) {
-  .dig {
-    --card-w: clamp(230px, 21vw, 280px);
-  }
-}
-
-/* ---------------------------------------------------------------------------------------------
-   The frame of every tab that works on one track: the shared track list on the left, the work on
-   the right. Both columns are as tall as the work area; the list scrolls inside its own box.
-   --------------------------------------------------------------------------------------------- */
-
-/* Dig takes exactly the height the window leaves: the table of piles shrinks with it (see .dig-stage)
-   and the page scrolls only when even the smallest table does not fit. */
+/* Dig takes exactly the height the window leaves: the columns shrink with it (see .dig-body) and the
+   page scrolls only when even the smallest board does not fit. */
 .panel > .split.dig {
   flex: 1 1 0;
 }
@@ -1693,8 +1677,8 @@ button.picker-row:focus-visible {
   gap: var(--space-1);
 }
 
-/* The first-run tips: one at a time, a small card over the empty spot under the middle of the table.
-   They take no room in the layout, and "?" brings them back. */
+/* The first-run tips: one at a time, a small card over the bottom of the columns. They take no room in
+   the layout, and "?" brings them back. */
 .dig-tip {
   position: absolute;
   left: 50%;
@@ -2089,49 +2073,129 @@ button.dig-counter.on {
   font-weight: 600;
 }
 
-/* The table. It is a size container: its height is whatever the window leaves, never what the piles
-   would like, and the cards (--card-h) are as tall as that height allows. */
+/* The board under the trail: the selected track in a slim bar, the pills and counters, then the columns.
+   The columns take exactly the height that is left, never what their cards would like. */
 
 .dig-body {
+  position: relative;
   flex: 1 1 0;
-  min-height: 0;
+  min-height: 160px;
   display: flex;
-  gap: var(--space-2);
   min-width: 0;
 }
 
 .dig-stage {
-  position: relative;
   flex: 1 1 0;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr) minmax(0, 1fr);
-  grid-template-rows: auto minmax(0, 1fr) auto;
-  gap: var(--space-1) var(--space-2);
   min-width: 0;
-  /* The least the table needs; below this height the page scrolls instead. */
-  min-height: 330px;
-  container-type: size;
-  /* Wide screens must not push the piles apart: the table stops growing and stays centred, so the
-     ring around the middle reads as one hand of cards instead of five lonely corners. */
-  max-width: 1120px;
-  margin-inline: auto;
-  width: 100%;
-}
-
-.dig-centre {
-  scroll-margin-top: var(--space-2);
-  grid-row: 2;
-  grid-column: 2;
-  align-self: center;
-  justify-self: center;
   display: grid;
-  gap: 2px;
-  justify-items: center;
-  text-align: center;
-  max-width: 100%;
-  z-index: 2;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  gap: var(--space-2);
 }
 
+/* The selected track: the key as the one focal point (smaller than it used to be, about 32px), then
+   what a DJ reads off a record, all on one line. */
+
+.dig-now {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: var(--space-3);
+  row-gap: 2px;
+  min-height: 44px;
+  padding: 2px 0 var(--space-1);
+  border-bottom: 1px solid var(--line-2);
+}
+
+.dig-now-empty {
+  margin: 0;
+  color: var(--ink-2);
+}
+
+.dig-now-empty b {
+  color: var(--ink);
+}
+
+.dig-now-main {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  animation: now-in 0.3s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+.dig-now-key {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--font-mono);
+  font-size: 32px;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: -0.03em;
+  color: var(--accent);
+}
+
+.dig-now-key .kg {
+  width: 22px;
+  height: 22px;
+}
+
+.dig-now-key.none {
+  font-size: 20px;
+  color: var(--ink-3);
+}
+
+h2.dig-now-title {
+  flex: 0 1 auto;
+  min-width: 0;
+  margin: 0;
+  font-size: 1.125rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.dig-now-artist {
+  flex: 0 1 auto;
+  min-width: 0;
+  font-size: 0.875rem;
+  color: var(--ink-2);
+}
+
+.dig-now-bpm {
+  flex: none;
+  font-size: 0.875rem;
+  color: var(--ink-2);
+  white-space: nowrap;
+}
+
+.dig-now-bpm b {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.dig-now-genre {
+  flex: 0 1 auto;
+  min-width: 0;
+  font-size: 0.8125rem;
+}
+
+.dig-now-extra {
+  flex: 1 1 100%;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-3);
+  margin: 0;
+}
+
+.dig-now-extra span {
+  font-size: 0.8125rem;
+}
+
+/* The key and the small line above it are shared with the Key wheel and the Set builder. */
 .dig-eyebrow {
   margin: 0 0 4px;
   font-size: 0.75rem;
@@ -2160,243 +2224,170 @@ button.dig-counter.on {
   color: var(--ink-3);
 }
 
-.dig-centre-sub {
-  margin: 0;
-  font-size: 0.8125rem;
-  color: var(--ink-2);
+/* One column: a head in the colour of its jump, and under it the cards, which scroll by themselves. */
+
+.dig-col {
+  --kind-colour: var(--ink-3);
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
 }
 
-h2.dig-centre-title {
-  margin: var(--space-1) 0 0;
-  font-size: 1.25rem;
-  font-weight: 700;
-  line-height: 1.15;
-  text-wrap: balance;
-  overflow-wrap: anywhere;
-}
-
-.dig-centre-artist {
-  margin: 0;
-  color: var(--ink-2);
-  font-size: 0.875rem;
-}
-
-.dig-centre-bpm {
-  margin: 4px 0 0;
-  font-size: 0.875rem;
-  color: var(--ink-2);
-}
-
-.dig-centre-bpm b {
-  color: var(--ink);
-  font-weight: 600;
-}
-
-.dig-centre-empty {
-  margin: 0;
-  color: var(--ink-2);
-}
-
-.dig-centre-empty b {
-  color: var(--ink);
-}
-
-/* One pile: a fixed size, and nothing in it moves under the pointer. The cards are as tall as the
-   table allows (the middle needs about 300px of the table, the heads and card edges of two rows about
-   120px more), between 60px and 84px. */
-
-.dig-pile {
-  --card-h: clamp(60px, calc((100cqh - 330px) / 2), 84px);
-  position: relative;
-  width: var(--card-w);
-  max-width: 100%;
-  display: grid;
-  gap: 4px;
-  outline: none;
-}
-
-.dig-pile[data-pile='same'] {
+.dig-col[data-pile='same'] {
   --kind-colour: var(--kind-same);
 }
-.dig-pile[data-pile='up'] {
+.dig-col[data-pile='up'] {
   --kind-colour: var(--kind-up);
 }
-.dig-pile[data-pile='boost'] {
+.dig-col[data-pile='boost'] {
   --kind-colour: var(--kind-boost);
 }
-.dig-pile[data-pile='relative'] {
+.dig-col[data-pile='relative'] {
   --kind-colour: var(--kind-relative);
 }
-.dig-pile[data-pile='down'] {
+.dig-col[data-pile='down'] {
   --kind-colour: var(--kind-down);
 }
 
-.dig-pile:focus-visible {
-  outline: 2px solid var(--focus);
-  outline-offset: 4px;
-}
-
-.dig-pile-top {
-  position: relative;
-}
-
-/* The header is one button: a click anywhere on it opens the whole pile as a list. */
-button.dig-pile-head {
+.dig-col-head {
+  flex: none;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 0 var(--space-1);
-  align-items: baseline;
-  width: 100%;
-  min-height: 0;
-  padding: 2px 0;
-  background: none;
-  border: none;
-  border-bottom: 1px solid transparent;
-  border-radius: 0;
-  text-align: left;
-  font-size: 0.75rem;
-  line-height: 1.3;
-  color: inherit;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 6px;
+  row-gap: 1px;
+  padding: 5px 8px 4px;
+  border-top: 3px solid var(--kind-colour);
+  border-bottom: 1px solid var(--line);
+  background: color-mix(in oklab, var(--kind-colour) 8%, var(--bg));
+  cursor: help;
 }
 
-button.dig-pile-head:disabled {
-  opacity: 1;
-  cursor: default;
-}
-
-button.dig-pile-head:not(:disabled):hover,
-.dig-pile.open button.dig-pile-head {
-  border-bottom-color: var(--kind-colour);
-}
-
-.dig-pile-title {
-  display: inline-flex;
-  align-items: baseline;
-  gap: var(--space-1);
-  min-width: 0;
-}
-
-.dig-pile-name {
-  font-weight: 700;
-  font-size: 0.8125rem;
-  color: var(--kind-colour);
-  white-space: nowrap;
-}
-
-.dig-pile-key {
-  color: var(--ink-2);
-}
-
-.dig-pile-count {
-  color: var(--ink-3);
-  white-space: nowrap;
-}
-
-.dig-pile-count b {
-  color: var(--ink);
-  font-weight: 600;
-}
-
-.dig-pile-all {
-  color: var(--ink-2);
-  white-space: nowrap;
-}
-
-button.dig-pile-head:not(:disabled):hover .dig-pile-all,
-.dig-pile.open .dig-pile-all {
-  color: var(--kind-colour);
-  text-decoration: underline;
-}
-
-/* Which card is in front, in the corner of the header: it counts as the wheel flips. */
-.dig-pile-pos {
-  position: absolute;
-  top: 2px;
-  right: 0;
-  font-size: 0.75rem;
-  font-weight: 600;
-  line-height: 1.3;
-  color: var(--ink);
-  pointer-events: none;
-}
-
-.dig-pile-cards {
-  position: relative;
-  height: var(--card-h);
-  width: 100%;
-  /* Room for the edges of the cards behind the front one, so the next pile never sits on them. */
-  margin-bottom: 18px;
-  touch-action: none;
-}
-
-.dig-pile-empty {
-  margin: 0;
-  height: 100%;
-  display: grid;
+.dig-col-mark {
+  display: inline-grid;
   place-items: center;
-  padding: var(--space-1);
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--kind-colour);
+  color: var(--bg);
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.dig-col-mark[data-len='3'] {
+  font-size: 9px;
+  letter-spacing: -0.06em;
+}
+
+.dig-col-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  color: var(--kind-colour);
+}
+
+.dig-col-key {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--ink);
+  white-space: nowrap;
+}
+
+.dig-col-count {
+  grid-column: 1 / -1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.75rem;
+  color: var(--ink-3);
+}
+
+.dig-col-count b {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.dig-col-cards {
+  flex: 1 1 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  /* Room at the top for the lift of a hovered card, at the sides for its glow. */
+  padding: 6px 6px 6px 2px;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.dig-col-empty {
+  margin: 0;
+  padding: var(--space-2) var(--space-1);
   border: 1px dashed var(--line);
   color: var(--ink-3);
   font-size: 0.75rem;
   text-align: center;
 }
 
+.dig-col-more {
+  flex: none;
+  margin: 0;
+  padding: 2px 0 4px;
+  font-size: 0.75rem;
+  text-align: center;
+}
+
+/* A card: a record sleeve in its column's colour. The thick edge on the left is the spine, the second
+   thin line under it is the next sleeve in the crate; the gap between cards keeps them apart. */
 button.dig-card {
-  position: absolute;
-  left: 0;
-  top: 0;
-  width: 100%;
-  height: var(--card-h);
-  padding: 0;
-  border: none;
-  border-radius: 0;
-  background: none;
-  display: block;
-  text-align: left;
-  transform-origin: 50% 50%;
-  z-index: var(--z, 0);
-  /* Only the front card takes the pointer: the edges of the ones behind it are for looking. */
-  pointer-events: none;
-  transition:
-    transform 0.42s cubic-bezier(0.2, 0.8, 0.2, 1),
-    opacity 0.25s ease;
-}
-
-button.dig-card.front {
-  pointer-events: auto;
-  cursor: pointer;
-}
-
-.dig-card.deep {
-  opacity: 0;
-  pointer-events: none;
-}
-
-.dig-card-in {
+  --edge: color-mix(in oklab, var(--kind-colour) 45%, var(--line));
   position: relative;
+  flex: none;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 1px;
   align-content: start;
   width: 100%;
-  height: var(--card-h);
-  overflow: hidden;
-  pointer-events: none;
-  padding: 6px 10px;
+  min-width: 0;
+  padding: 6px 9px 6px 8px;
   background: var(--bg);
-  border: 1px solid color-mix(in oklab, var(--kind-colour) 50%, var(--line));
+  border: 1px solid var(--edge);
+  border-left: 3px solid var(--kind-colour);
+  border-radius: 0;
+  box-shadow: 0 3px 0 -1px var(--edge);
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
   transition:
-    box-shadow 0.2s ease,
-    border-color 0.2s ease;
+    transform 0.16s cubic-bezier(0.2, 0.8, 0.2, 1),
+    box-shadow 0.16s ease,
+    border-color 0.16s ease;
 }
 
-.dig-card.front .dig-card-in {
-  border-color: var(--kind-colour);
-  border-left-width: 3px;
+button.dig-card.off-tempo {
+  border-style: dashed;
+  border-left-style: solid;
+}
+
+button.dig-card:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
 }
 
 .dig-card-title {
-  font-weight: 600;
   font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+/* Room for the dot of a card not met yet, so a long title is cut before it. */
+.dig-card.unseen .dig-card-title {
+  padding-right: 12px;
 }
 
 .dig-card-artist {
@@ -2418,15 +2409,24 @@ button.dig-card.front {
   font-size: 0.6875rem;
   font-weight: 600;
   color: var(--warning);
+  white-space: nowrap;
 }
 
+/* The BPM and the tempo line share a row; when the line is long ("half time, pitch +2.9%") it moves
+   under the BPM whole, and never breaks in the middle. */
 .dig-card-foot {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
-  gap: var(--space-1);
+  gap: 0 var(--space-1);
   margin-top: 2px;
   font-size: 0.6875rem;
   color: var(--ink-2);
+}
+
+.dig-card-bpm,
+.dig-card-tempo {
+  white-space: nowrap;
 }
 
 .dig-card-tempo {
@@ -2439,15 +2439,11 @@ button.dig-card.front {
   font-weight: 500;
 }
 
-.dig-card.off-tempo .dig-card-in {
-  border-style: dashed;
-}
-
 /* Not met yet: a hollow dot, and a short ring in its colour the first time it is turned up. */
-.dig-card.unseen .dig-card-in::after {
+.dig-card.unseen::after {
   content: '';
   position: absolute;
-  right: 8px;
+  right: 7px;
   top: 8px;
   width: 5px;
   height: 5px;
@@ -2455,112 +2451,49 @@ button.dig-card.front {
   border-radius: 50%;
 }
 
-.dig-card.found .dig-card-in {
+.dig-card.found {
   animation: uncovered 0.9s ease;
 }
 
 @keyframes uncovered {
   0% {
-    box-shadow: 0 0 0 0 color-mix(in oklab, var(--kind-colour) 70%, transparent);
+    box-shadow:
+      0 3px 0 -1px var(--edge),
+      0 0 0 0 color-mix(in oklab, var(--kind-colour) 70%, transparent);
   }
   60% {
-    box-shadow: 0 0 0 10px transparent;
+    box-shadow:
+      0 3px 0 -1px var(--edge),
+      0 0 0 10px transparent;
   }
   100% {
-    box-shadow: 0 0 0 10px transparent;
+    box-shadow:
+      0 3px 0 -1px var(--edge),
+      0 0 0 10px transparent;
   }
 }
 
-/* The front card answers the pointer with its edge and glow only: it never moves or changes size. */
+/* A hovered or focused card lifts a little and lights its edge in the colour of its column. It stays
+   inside its own place: the neighbours do not move. */
 @media (hover: hover) {
-  .dig-card.front:hover .dig-card-in {
+  button.dig-card:hover {
+    transform: translateY(-2px);
     border-color: var(--kind-colour);
     box-shadow:
+      0 3px 0 -1px var(--edge),
       0 0 0 1px var(--kind-colour),
-      0 6px 20px color-mix(in oklab, var(--kind-colour) 30%, transparent);
+      0 8px 18px -4px color-mix(in oklab, var(--kind-colour) 45%, transparent);
   }
 }
 
-/* The whole pile as a list, next to the table: the rows are the rows of the track list. */
-.dig-panel {
-  flex: none;
-  width: 340px;
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-  background: var(--bg);
-  border: 1px solid var(--ink);
-  outline: none;
-  animation: panel-in 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
+button.dig-card:focus-visible {
+  border-color: var(--kind-colour);
+  box-shadow:
+    0 3px 0 -1px var(--edge),
+    0 8px 18px -4px color-mix(in oklab, var(--kind-colour) 45%, transparent);
 }
 
-@keyframes panel-in {
-  from {
-    opacity: 0;
-    transform: translateX(12px);
-  }
-}
-
-.dig-panel-head {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 2px var(--space-1);
-  padding: var(--space-1) var(--space-2);
-  border-bottom: 1px solid var(--line);
-  border-top: 3px solid var(--kind-colour);
-}
-
-.dig-panel-head h3 {
-  display: flex;
-  align-items: baseline;
-  gap: var(--space-1);
-  margin: 0;
-  font-size: 1rem;
-}
-
-.dig-panel-name {
-  color: var(--kind-colour);
-}
-
-.dig-panel-key {
-  font-size: 0.8125rem;
-  color: var(--ink-2);
-}
-
-.dig-panel-head > p {
-  grid-column: 1 / -1;
-}
-
-.dig-panel-why,
-.dig-panel-count {
-  margin: 0;
-  font-size: 0.75rem;
-}
-
-.dig-panel-count b {
-  color: var(--ink);
-  font-weight: 600;
-}
-
-.dig-panel .fill {
-  --fill-min: 120px;
-}
-
-.dig-panel-rows {
-  border-top: none;
-}
-
-.picker-row-note {
-  color: var(--kind-colour);
-  font-weight: 600;
-}
-
-.dig-scrim {
-  display: none;
-}
-
-/* The card on its way to the centre */
+/* The card on its way to the bar */
 .dig-flyer {
   position: fixed;
   z-index: 50;
@@ -2592,12 +2525,8 @@ button.dig-card.front {
   background: var(--ink);
 }
 
-/* Phone: the centre on top, one pile under it, the list below that. */
+/* Phone: the bar on top, one column under it, the list below that. The page scrolls, as a phone's does. */
 @media (max-width: 700px) {
-  .dig {
-    --card-w: 100%;
-  }
-
   .split {
     grid-template-columns: minmax(0, 1fr);
     gap: var(--space-3);
@@ -2615,35 +2544,68 @@ button.dig-card.front {
 
   .dig-body {
     display: block;
+    min-height: 0;
+  }
+
+  /* The selected track stays in view while the column scrolls past it. */
+  .dig-now {
+    position: sticky;
+    top: 0;
+    z-index: 5;
+    background: var(--bg);
+    padding-top: var(--space-1);
+  }
+
+  /* Two rows: the key and the title, then the artist and the BPM. The genre waits for a wider screen. */
+  .dig-now-main {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas:
+      'key title title'
+      'artist artist bpm';
+    align-items: center;
+    column-gap: var(--space-2);
+    row-gap: 2px;
+  }
+
+  .dig-now-key {
+    grid-area: key;
+  }
+
+  h2.dig-now-title {
+    grid-area: title;
+  }
+
+  .dig-now-artist {
+    grid-area: artist;
+  }
+
+  .dig-now-bpm {
+    grid-area: bpm;
+  }
+
+  .dig-now-genre {
+    display: none;
   }
 
   .dig-stage {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto auto auto;
+    display: block;
     height: auto;
-    min-height: 0;
-    gap: var(--space-3);
-    container-type: normal;
-    max-width: none;
+    touch-action: pan-y;
   }
 
-  .dig-pile {
-    --card-h: 76px;
-    grid-row: auto !important;
-    grid-column: auto !important;
-    justify-self: stretch !important;
-    align-self: start !important;
-    width: 100%;
+  .dig-col {
+    display: block;
   }
 
-  .dig-centre {
-    grid-row: auto;
-    grid-column: auto;
+  .dig-col-cards {
+    display: flex;
+    overflow: visible;
+    padding-right: 2px;
   }
 
-  .dig-centre-key {
-    font-size: 48px;
+  .dig-dots {
+    margin-top: var(--space-2);
   }
 
   /* The tips sit over the page, above the legend button, instead of over a table that scrolls away. */
@@ -2655,28 +2617,6 @@ button.dig-card.front {
     width: auto;
     transform: none;
     animation: none;
-  }
-
-  /* The list of a pile is a sheet from the bottom. */
-  .dig-scrim {
-    display: block;
-    position: fixed;
-    inset: 0;
-    z-index: 55;
-    background: color-mix(in oklab, var(--bg) 55%, transparent);
-  }
-
-  .dig-panel {
-    position: fixed;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    z-index: 60;
-    width: auto;
-    height: min(72dvh, 560px);
-    border-width: 1px 0 0;
-    box-shadow: 0 -10px 30px rgba(0, 0, 0, 0.25);
-    animation: sheet-in 0.25s cubic-bezier(0.2, 0.8, 0.2, 1);
   }
 
   .dig-kinds {
@@ -2702,15 +2642,8 @@ button.dig-card.front {
   }
 }
 
-@keyframes sheet-in {
-  from {
-    transform: translateY(24px);
-    opacity: 0;
-  }
-}
-
-/* A low screen, such as a laptop at 1366x768: the board above the table packs tighter, so the table
-   keeps the room it needs. From 900px high nothing here applies. */
+/* A low screen, such as a laptop at 1366x768: the board above the columns packs tighter, so the
+   columns keep the room they need. From 900px high nothing here applies. */
 @media (min-width: 701px) and (max-height: 899.98px) {
   .dig-board {
     gap: 6px;
@@ -2718,6 +2651,11 @@ button.dig-card.front {
 
   .dig-trail {
     min-height: 28px;
+  }
+
+  .dig-now {
+    min-height: 38px;
+    padding-bottom: 4px;
   }
 
   .dig-bar .pill,
@@ -2743,59 +2681,8 @@ button.dig-card.front {
     column-gap: var(--space-1);
   }
 
-  .dig-stage {
-    row-gap: 4px;
-  }
-
-  /* The middle: the key and its name on one line. */
-  .dig-centre {
-    grid-template-columns: auto auto;
-    justify-content: center;
-    column-gap: 10px;
-  }
-
-  .dig-centre > * {
-    grid-column: 1 / -1;
-  }
-
-  .dig-centre > .dig-centre-key {
-    grid-column: 1;
-  }
-
-  .dig-centre > .dig-centre-sub {
-    grid-column: 2;
-    align-self: center;
-  }
-
-  .dig-centre-key {
-    gap: 8px;
-    font-size: 44px;
-  }
-
-  .dig-centre-key .kg {
-    width: 28px;
-    height: 28px;
-  }
-
-  .dig-eyebrow {
-    margin-bottom: 0;
-  }
-
-  h2.dig-centre-title {
-    margin-top: 4px;
-    font-size: 1.125rem;
-  }
-
-  .dig-centre-bpm {
-    margin-top: 0;
-  }
-
-  button.dig-edit-open {
-    margin-top: 0;
-  }
-
-  .dig-pile {
-    --card-h: clamp(60px, calc((100cqh - 270px) / 2), 84px);
+  .dig-col-head {
+    padding-block: 3px 2px;
   }
 }
 
@@ -2896,13 +2783,6 @@ button.dig-card.front {
   .pill {
     min-height: 44px;
     border-radius: 22px;
-  }
-
-  /* The header of a pile opens its list: a thumb target too, with the rounded corners of a button
-     left off. */
-  button.dig-pile-head {
-    min-height: 44px;
-    border-radius: 0;
   }
 
   button.grid-row,

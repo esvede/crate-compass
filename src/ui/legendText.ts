@@ -6,7 +6,7 @@ import type { PitchRange } from '../core/pitch';
 
 /**
  * What the legend says. The words are the app's own: the names, marks and sentences of the five jumps
- * come from the same table the piles, the pills and the set builder read, so the legend can never
+ * come from the same table the columns, the pills and the set builder read, so the legend can never
  * explain something else than the screens show.
  */
 
@@ -38,7 +38,7 @@ export interface LegendLine {
   tone?: 'warning' | 'danger' | 'ink';
 }
 
-/** The tempo line of a card and the counters of a pile. The range is the one picked in the header. */
+/** The tempo line of a card. The range is the one picked in the header. */
 export function tempoLegend(range: PitchRange): LegendLine[] {
   return [
     { sample: 'same tempo', text: 'No pitch needed: it already runs at the tempo of the middle track.' },
@@ -50,12 +50,11 @@ export function tempoLegend(range: PitchRange): LegendLine[] {
   ];
 }
 
-/** The numbers on a pile and the dots on its cards and rows. */
-export function pileLegend(): LegendLine[] {
+/** The numbers in a column head and the dots on its cards and rows. */
+export function columnLegend(): LegendLine[] {
   return [
-    { sample: '2 in tempo of 3', text: 'The tracks in this pile that your pitch range reaches, of all of them.' },
-    { sample: '3 / 8', text: 'The card in front, of the cards on the table. The wheel, a drag or the arrow keys flip it.' },
-    { sample: 'all 37', text: 'Opens the whole pile as a list.' },
+    { sample: '2 in tempo of 3', text: 'The tracks in this column that your pitch range reaches, of all of them.' },
+    { sample: '+27 more', text: 'Cards that the "per column" setting leaves off the end of a column.' },
     { sample: 'hollow dot', text: 'A card you have not turned up yet.' },
     { sample: 'filled dot', text: 'A track in the list that you have uncovered on the Dig screen.' },
     { sample: 'x2', text: 'In the Set builder list: already in the set, this many times.' },
@@ -81,7 +80,10 @@ export const KEY_MARK_TEXT =
   'A ring with a tick where the key sits on the wheel: 1 at the top, running clockwise. A dot in the middle means a minor key.';
 
 export const LIST_MARK_TEXT =
-  'The same marks stand after a title in the track lists: the pile that track falls in, seen from the track in the middle.';
+  'The same marks stand after a title in the track lists: the column that track falls in, seen from the selected track.';
+
+export const COLUMN_ORDER_TEXT =
+  'On Dig the five stand side by side in the order of the wheel. In a column the cards in tempo come first, by the smallest pitch they need, and the ones off tempo last.';
 
 export const COLOUR_TEXT = 'Each jump keeps its colour on the pills, the cards, the lists, the wheel and the set.';
 

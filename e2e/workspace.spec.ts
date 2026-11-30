@@ -22,7 +22,7 @@ test('library view searches and filters, and picking a track opens the Dig scree
 
   await page.locator('.grid-row.selectable').first().click();
   await expect(page.getByRole('tab', { name: 'Dig' })).toHaveAttribute('aria-selected', 'true');
-  await expect(page.locator('.dig-centre-title')).toBeVisible();
+  await expect(page.locator('.dig-now-title')).toBeVisible();
 });
 
 test('the key wheel highlights a selected track and zooms into a key on click', async ({ page }) => {

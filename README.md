@@ -1,27 +1,31 @@
 # Crate Compass
 
 A free, open source crate digging assistant for DJs. Drop in a library export, click a track, and everything that fits
-after it falls into five piles, one per kind of jump on the key wheel. Flip through a pile like records in a bin, pull
-one out, and it becomes the new middle. Everything runs in your browser: nothing is uploaded, no accounts, no tracking.
+after it stands in five columns side by side, one per kind of jump on the key wheel. Every card is on screen at once;
+scroll a column to dig deeper, click a card and it becomes the selected track. Everything runs in your browser: nothing
+is uploaded, no accounts, no tracking.
 
 ![The Dig screen](docs/screenshots/dig.png)
 
 ## What it does
 
-- **Dig.** One track in the middle, five piles around it: same key, +1 up, +2 boost, relative, -1 down, each on the spot
-  of its jump around the wheel. Every pile says in one sentence what that jump does, and counts how many of its tracks
-  are in tempo. Scroll, drag or arrow through a pile to flip the front card to the back, with a counter ("3 / 8") on the pile;
-  click its header to open the whole pile as a list next to the table (a sheet from the bottom on a phone). Click the
-  front card, or a row of the list, and it flies to the middle. The table always fits the window. The trail at the top is
-  one line: the last five steps, each with its key mark, and the older ones behind a "+N" chip that jumps back to
-  any step. A track picked from the list starts a new trail. Every card says, in one line, how much pitch it needs on
-  your fader.
+- **Dig.** The selected track sits in a slim bar on top (key mark, title, artist, BPM, genre, and "Edit key and BPM"),
+  and five columns stand under it in the order of the wheel: -1 down, same key, +1 up, +2 boost, relative. A column head
+  has the mark, the name, the key that jump lands in and how many of its tracks are in tempo ("28 in tempo of 37"); its
+  tooltip says in one sentence what that jump does. The cards are compact sleeves with the title, artist, BPM and the
+  tempo line ("same tempo", "pitch +1.6%", "half time", "beyond ±10%") in the colour of the jump: in tempo first, then
+  by the smallest pitch a card needs, and the ones off tempo last with a dashed edge. A column with more cards than fit
+  scrolls on its own, and "per column" (10 to start, or all) sets how deep each one goes. A hovered card lifts and lights
+  up, a click makes it the selected track, and the arrow keys move between the cards and the columns with Enter to
+  select. The page never scrolls on Dig. The trail at the top is one line: the last five steps, each with its key mark,
+  and the older ones behind a "+N" chip that jumps back to any step. A track picked from the list starts a new trail. On
+  a phone one column shows at a time: swipe sideways or tap a pill to switch.
 - **One app, one track list.** Dig, Key wheel and Set builder share the track list on the left: search, a Samples
-  switch, and every row with its key mark, its BPM and the colour of the pile it would land in. What a click does is
+  switch, and every row with its key mark, its BPM and the colour of the column it would land in. What a click does is
   the only difference: dig from the track, select it for the wheel, or add it to the set. Every screen fills the
   window and scrolls only inside its own list. A legend button at the bottom right of every tab explains every colour
   and mark.
-- **Your own settings**, remembered: which jumps you want to see, how deep a pile goes, and whether you play without
+- **Your own settings**, remembered: which jumps you want to see, how deep a column goes, and whether you play without
   key lock. In tempo means your pitch fader reaches it, on the range you pick in the header. The three counters at the top (matches, in tempo, off tempo) double as a
   quick filter.
 - **Samples and one-shots** are recognised and hidden behind a count, so SNARE9 and CLAP stay out of the way.
@@ -30,7 +34,7 @@ one out, and it becomes the new middle. Everything runs in your browser: nothing
   key and it lights up in the colour of its jump from the selected track; click one to keep the list of its tracks,
   shown as cards with the tempo line of the Dig table.
 - **A set builder**: add tracks with a click, the + on a row or by dragging them in, reorder by mouse or keyboard, see
-  the jump between every two tracks in the colour and mark of its pile and the energy curve as you go, bridge from A to
+  the jump between every two tracks in the colour and mark of its column and the energy curve as you go, bridge from A to
   B with a graph search, run a health check, and export to rekordbox XML, M3U8, CSV or a printable set list.
 - **For vinyl**: side, position, RPM and record fields, a small edit dialog under the track in the middle for a key, a
   BPM or a place on a record the file never had, a pitch-fader range setting, a "no key lock" setting that shows the
@@ -38,9 +42,9 @@ one out, and it becomes the new middle. Everything runs in your browser: nothing
   sits on.
 - **Light and dark**, following your system until you pick one, and then remembering your pick.
 
-| Dig, one pile open as a list | The legend | Key wheel |
+| Dig on a phone | The legend | Key wheel |
 | --- | --- | --- |
-| ![A pile as a list](docs/screenshots/dig-pile.png) | ![The legend](docs/screenshots/legend.png) | ![Key wheel](docs/screenshots/wheel.png) |
+| ![Dig on a phone](docs/screenshots/dig-phone.png) | ![The legend](docs/screenshots/legend.png) | ![Key wheel](docs/screenshots/wheel.png) |
 
 | Library | Set builder | Records |
 | --- | --- | --- |

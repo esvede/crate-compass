@@ -3,7 +3,7 @@ import type { JSX } from 'preact';
 import { keyFromWheel } from '../core/keys';
 import type { PitchRange } from '../core/pitch';
 import { KeyGlyph } from './Key';
-import { COLOUR_TEXT, KEY_MARK_TEXT, legendKinds, LIST_MARK_TEXT, pileLegend, SET_MARKS, tempoLegend, WHEEL_TEXT } from './legendText';
+import { COLOUR_TEXT, columnLegend, COLUMN_ORDER_TEXT, KEY_MARK_TEXT, legendKinds, LIST_MARK_TEXT, SET_MARKS, tempoLegend, WHEEL_TEXT } from './legendText';
 
 /**
  * The legend: a small button fixed at the bottom right of every tab, and a card that says what every
@@ -73,6 +73,7 @@ export function Legend(props: { pitchRange: PitchRange }): JSX.Element {
                 </li>
               ))}
             </ul>
+            <p class="muted legend-note">{COLUMN_ORDER_TEXT}</p>
             <p class="muted legend-note">{COLOUR_TEXT}</p>
             <p class="muted legend-note">{LIST_MARK_TEXT}</p>
           </section>
@@ -128,8 +129,8 @@ export function Legend(props: { pitchRange: PitchRange }): JSX.Element {
             </section>
 
             <section class="legend-block">
-              <h3>Piles and dots</h3>
-              <LegendLines lines={pileLegend()} />
+              <h3>Columns and dots</h3>
+              <LegendLines lines={columnLegend()} />
             </section>
           </div>
         </div>

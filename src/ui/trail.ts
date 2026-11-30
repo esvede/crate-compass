@@ -1,5 +1,5 @@
 /**
- * The dig trail as data. A card of a pile extends it, a track picked from the list starts a new one,
+ * The dig trail as data. A card of a column extends it, a track picked from the list starts a new one,
  * and the same track twice in a row is no step at all. The screen draws only the last few steps.
  */
 

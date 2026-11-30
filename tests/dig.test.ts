@@ -4,10 +4,10 @@ import {
   ALL_KIND_IDS,
   ALL_PER_PILE,
   buildPiles,
+  isInTempo,
   isSampleTrack,
   JUMP_KINDS,
   jumpKind,
-  pileCards,
   tempoFit,
 } from '../src/core/dig';
 import type { DigOptions } from '../src/core/dig';
@@ -30,7 +30,7 @@ function track(id: string, wheel: number | null, mode: 'minor' | 'major', bpm?: 
 const options = (over: Partial<DigOptions> = {}): DigOptions => ({
   kinds: ALL_KIND_IDS,
   range: 10,
-  maxPerPile: 8,
+  maxPerPile: 10,
   tempoFilter: 'all',
   ...over,
 });
@@ -43,6 +43,11 @@ describe('the five jumps', () => {
     expect(jumpKind('boost').target(from)).toEqual(keyFromWheel(10, 'minor'));
     expect(jumpKind('relative').target(from)).toEqual(keyFromWheel(8, 'major'));
     expect(jumpKind('down').target(from)).toEqual(keyFromWheel(7, 'minor'));
+  });
+
+  it('stands in the order of the columns: down, same, up, boost, relative', () => {
+    expect(JUMP_KINDS.map((k) => k.id)).toEqual(['down', 'same', 'up', 'boost', 'relative']);
+    expect(buildPiles(track('o', 8, 'minor', 128), [], options()).map((p) => p.kind.id)).toEqual(['down', 'same', 'up', 'boost', 'relative']);
   });
 
   it('wraps around the wheel at 12 and at 1', () => {
@@ -141,7 +146,7 @@ describe('the piles around one track', () => {
     expect(piles.map((p) => p.kind.id)).toEqual(['same', 'relative']);
   });
 
-  it('caps a pile and says how many it left off', () => {
+  it('caps a column and says how many it left off', () => {
     const piles = buildPiles(current, library, options({ maxPerPile: 2 }));
     const same = piles.find((p) => p.kind.id === 'same');
     expect(same?.shown).toHaveLength(2);
@@ -161,16 +166,16 @@ describe('the piles around one track', () => {
     expect(offOnly?.shown.map((c) => c.track.id)).toEqual(['same-off']);
   });
 
-  it('lists every card of a pile for the panel, past the cap, in the order of the table', () => {
-    const capped = buildPiles(current, library, options({ maxPerPile: 2 })).find((p) => p.kind.id === 'same');
-    expect(capped?.shown).toHaveLength(2);
-    // The panel is not held to the cap: in tempo first, then off tempo, as on the table.
-    expect(pileCards(capped as NonNullable<typeof capped>, 'all').map((c) => c.track.id)).toEqual(['same-in', 'same-in-2', 'same-off']);
-    expect(pileCards(capped as NonNullable<typeof capped>, 'in').map((c) => c.track.id)).toEqual(['same-in', 'same-in-2']);
-    expect(pileCards(capped as NonNullable<typeof capped>, 'off').map((c) => c.track.id)).toEqual(['same-off']);
+  it('puts the cards in tempo first, then the smallest pitch, and the ones off tempo last', () => {
+    const same = buildPiles(current, library, options()).find((p) => p.kind.id === 'same');
+    expect(same?.shown.map((c) => c.track.id)).toEqual(['same-in', 'same-in-2', 'same-off']);
+    const modes = same?.shown.map((c) => isInTempo(c.tempo));
+    expect(modes).toEqual([true, true, false]);
+    const pitches = same?.inTempo.map((c) => Math.abs(c.tempo.pitch ?? 999)) ?? [];
+    expect(pitches).toEqual([...pitches].sort((a, b) => a - b));
   });
 
-  it('gives every pile its key, and empty piles, when the current track has no key', () => {
+  it('gives every column its key, and empty columns, when the current track has no key', () => {
     const noKey = track('nokey', null, 'minor', 128, { title: 'Untagged', durationSec: 300 });
     const piles = buildPiles(noKey, library, options());
     expect(piles).toHaveLength(5);

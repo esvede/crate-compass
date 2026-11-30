@@ -265,7 +265,7 @@ function HealthPanel(props: { issues: HealthIssue[] }): JSX.Element {
 }
 
 /**
- * The link between two tracks of the set, in the terms of the Dig piles: the same mark and colour
+ * The link between two tracks of the set, in the terms of the Dig columns: the same mark and colour
  * for the kind of jump, its name, the score and the reasons. A pitched fit and a clash get their
  * own marks so a bad join is as easy to see as a good one.
  */

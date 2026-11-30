@@ -4,23 +4,32 @@ All notable changes to Crate Compass.
 
 ## Unreleased
 
-Work towards 0.10.0: one app, built from the same parts on every tab, and a last round on the piles.
+Work towards 0.10.0: one app, built from the same parts on every tab, and Dig as five columns.
 
-- **Piles without a fan.** A pile has one size and nothing in it moves under the pointer: hovering or focusing it opens
-  nothing, and the line from the middle to the hovered pile is gone. The wheel (one card per notch), a drag or the arrow
-  keys flip the front card in place with a short animation, and a counter on the pile ("3 / 8") says which card is in
-  front. Only the front card takes a click.
-- **A pile as a list.** A click on the header of a pile ("all 37") opens the whole pile in a panel next to the table
-  (a sheet from the bottom on a phone), with the rows of the track list and the tempo line of each card. It scrolls
-  natively; a click on a row makes it the new middle. One panel at a time; Esc, the close button or a click outside
-  closes it.
-- **Dig always fits the window.** The table is a grid that takes the height that is left, and the cards (60 to 84px)
-  follow it, so the page does not scroll at 1920x950, 1920x1080, 1440x900 or 1366x768. The first-run tips are one
-  small card at a time over the table instead of a row in the layout, can be hidden for good, and come back one at a
-  time behind the "?" button.
-- **A legend on every tab.** A button at the bottom right opens a card that explains the five jumps (mark, colour,
-  name, sentence), the key marks, the tempo lines ("same tempo", "pitch +x%", "beyond ±N%"), the fit marks in the
-  lists, the dots, and the marks between two tracks in the Set builder. Esc, the button or a click elsewhere closes it.
+- **Dig in five columns.** The piles are gone. Under a slim bar for the selected track (the key mark at about 32px, then
+  title, artist, BPM, genre and "Edit key and BPM" on one line) five columns stand side by side in the order of the wheel:
+  -1 down, same key, +1 up, +2 boost, relative. A head has the mark, the name, the key the jump lands in and the counter
+  ("28 in tempo of 37") in the colour of the jump, and says in its tooltip what the jump does. The cards of a column are
+  all on screen at once, compact, with title, artist, BPM and the tempo line, in tempo first, then by the smallest pitch,
+  the ones off tempo last with a dashed edge, and the dot for the ones not met yet. A column with more cards than fit
+  scrolls on its own with the wheel, in a thin scrollbar. A hovered card lifts and lights its edge in the colour of its
+  column, a click makes it the selected track with a short flight to the bar, and the arrow keys move between the cards
+  and the columns with Enter to select. The sleeves have a spine and a second edge, and never overlap.
+- **"Per column"** replaces "per pile" and starts at 10; "all" stays possible. The kind pills stand in the order of the
+  columns and still switch a kind off, and its column leaves and the others widen. A saved depth of 8, the old default,
+  moves to the new one. A note at the foot of a column says how many cards the depth left off.
+- **Dig on a phone** shows one column at a time: swipe sideways or tap a pill to switch, with the bar for the selected
+  track kept on top while the column scrolls.
+- **Gone with the piles:** flipping a card to the back, the wheel accumulator, the counter on a pile ("3 / 8"), the list
+  panel of a pile and its sheet on a phone, and their code, specs and legend lines. The first-run tips and the legend now
+  speak of columns.
+- **Dig fits the window.** The columns take the height that is left, so the page does not scroll at 1920x950, 1920x1080,
+  1440x900 or 1366x768, with the tips open or closed and the legend open; at 1366 the columns are about 190 to 200px
+  wide and titles are cut with an ellipsis. The first-run tips are one small card at a time over the columns, can be
+  hidden for good, and come back one at a time behind the "?" button.
+- **A legend on every tab.** A button at the bottom right opens a card that explains the five jumps (mark, colour, name,
+  sentence), the key marks, the tempo lines ("same tempo", "pitch +x%", "beyond ±N%"), the fit marks in the lists, the
+  dots, and the marks between two tracks in the Set builder. Esc, the button or a click elsewhere closes it.
 - **Tab order:** Dig, Key wheel, Library, Records, Set builder, Report.
 - The BPM column of the track lists has room for a decimal BPM.
 
@@ -30,27 +39,24 @@ Work towards 0.10.0: one app, built from the same parts on every tab, and a last
 - **No default scrollbars inside boxes.** Where a list scrolls inside its box it has a thin scrollbar in the colours of
   the page, and no list scrolls sideways: long titles are cut with an ellipsis.
 - **One track list, on the left of Dig, Key wheel and Set builder.** Search, the Samples switch, the count, and rows with
-  the key mark, BPM, and the tag and colour of the pile a track falls in, measured from the selected track. A click digs
+  the key mark, BPM, and the tag and colour of the column a track falls in, measured from the selected track. A click digs
   on Dig, selects the track on the Key wheel and adds it on the Set builder (also with the + on the row, or by dragging
   the row into the set). What is typed in the list stays when the tab changes.
-- **The selected track is always clear.** The Key wheel and the Set builder open with the same block as the middle of
-  the Dig table: the key at the one focal size, then title, artist, BPM and genre, sliding in when the selection changes.
+- **The selected track is always clear.** The Key wheel and the Set builder open with the same facts as the bar on Dig:
+  the key at the one focal size, then title, artist, BPM and genre, sliding in when the selection changes.
 - **Key wheel.** The boxes that stayed on the wheel are gone: a hovered or selected segment fills and glows in the colour
   of its jump from the selected track and lifts slightly, and clears when the pointer leaves. The ring around the
   selected key glides to the next one, the centre fades in, and the list of a key fades in when it is chosen. The tracks
   of a key are cards with the key mark, BPM, artist on its own line and the tempo line ("same tempo", "pitch +2.1%") in
   the colour of the jump. All motion is off under reduced motion.
 - **Set builder.** Added tracks slide into place and a reorder animates. The jump between two tracks has the mark, colour
-  and name of the Dig pile it would be (a fit that needs a pitch change and a clash have marks of their own) with the
+  and name of the Dig column it would be (a fit that needs a pitch change and a clash have marks of their own) with the
   score and the reasons, the selected track is marked, a dragged track shows where it will land, and the energy curve is
   drawn again as the set changes. Keyboard reordering is unchanged.
-- **Dig: the wheel on a pile.** The wheel's deltas are added up and one card flips per notch of about 100px, with a short
-  pause after each flip, so a trackpad or a smooth-scrolling mouse no longer races through the pile. A mouse that
-  scrolls by lines or pages flips one card per event.
 - **Dig: the trail is one line.** The last five steps are chips of one width, each with the key mark in the colour of the
   jump into it and the title cut with an ellipsis; the current track is the last chip and marked. Older steps fold into a
   "+N" chip that opens a list, and a click there jumps back. A track picked from the list starts a new trail, a card
-  of a pile extends it, and the same track twice in a row is no step.
+  of a column extends it, and the same track twice in a row is no step.
 
 - Works when served over plain http (a LAN, a private network): ids for a library and a set no longer need
   `crypto.randomUUID`, which a browser only offers on https or localhost. Before, the demo and every import stopped

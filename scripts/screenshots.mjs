@@ -12,19 +12,12 @@ await page.goto('http://localhost:4174/');
 await page.getByRole('button', { name: 'Try the demo library' }).click();
 await page.waitForSelector('.dig-stage');
 
-// Dig: a track in the middle, five piles around it. The first-run tip is put away for the picture.
+// Dig: a track in the bar on top, five columns under it. The first-run tip is put away for the picture.
 await page.locator('.picker-row').nth(2).click();
 await page.getByRole('button', { name: 'Hide the tips' }).click();
 await page.mouse.move(2, 2);
 await page.waitForTimeout(800);
 await shot('dig');
-
-// The same board with the whole of one pile open as a list next to the table.
-await page.locator('.dig-pile[data-pile="up"] .dig-pile-head').click();
-await page.mouse.move(2, 2);
-await page.waitForTimeout(600);
-await shot('dig-pile');
-await page.keyboard.press('Escape');
 
 await page.getByRole('tab', { name: 'Library' }).click();
 await shot('library');
@@ -54,5 +47,22 @@ await page.waitForTimeout(400);
 await shot('legend');
 
 await page.close();
+
+// Dig on a phone: one column at a time, the bar on top.
+const phone = await browser.newPage({
+  viewport: { width: 390, height: 844 },
+  colorScheme: 'light',
+  deviceScaleFactor: 2,
+  hasTouch: true,
+  isMobile: true,
+});
+await phone.goto('http://localhost:4174/');
+await phone.getByRole('button', { name: 'Try the demo library' }).click();
+await phone.waitForSelector('.dig-stage');
+await phone.locator('.picker-row').nth(2).tap();
+await phone.getByRole('button', { name: 'Hide the tips' }).tap();
+await phone.waitForTimeout(800);
+await phone.screenshot({ path: 'docs/screenshots/dig-phone.png' });
+await phone.close();
 await browser.close();
 await new Promise((resolve) => server.httpServer.close(resolve));

@@ -60,7 +60,7 @@ export function KeyWheelView(props: {
   const shownTracks = useMemo(() => {
     if (!shownKey) return [];
     const inKey = library.tracks.filter((t) => t.key && keyId(t.key) === shownKey);
-    // Closest tempo first when a track is selected, like a pile on the Dig screen.
+    // Closest tempo first when a track is selected, like a column on the Dig screen.
     if (selectedTrack?.bpm === undefined) return inKey;
     const from = selectedTrack.bpm;
     const reach = (t: Track): number => {

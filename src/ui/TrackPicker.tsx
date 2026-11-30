@@ -13,7 +13,7 @@ import { VirtualList } from './VirtualList';
 /**
  * THE track list of the app: it sits on the left of the Dig, Key wheel and Set builder tabs and looks
  * the same on each. Search, a Samples switch, the count, and rows with the key mark, the BPM and
- * the colour and tag of the pile a track falls in, measured from the reference track. The only
+ * the colour and tag of the column a track falls in, measured from the reference track. The only
  * thing that differs per tab is what a click does: dig from the track, select it for the wheel, or
  * add it to the set.
  */
@@ -25,7 +25,7 @@ export function TrackPicker(props: {
   onFilter: (filter: PickerFilter) => void;
   /** The track that is in the middle, selected, or last added: the row that carries the bar. */
   currentId: string | null;
-  /** Which pile each track falls in, from the reference track. Empty without one. */
+  /** Which column each track falls in, from the reference track. Empty without one. */
   fit: ReadonlyMap<string, JumpKind>;
   /** Cards met on the Dig screen: a dot on their row. */
   uncovered?: ReadonlySet<string>;
@@ -112,8 +112,8 @@ export function TrackPicker(props: {
 }
 
 /**
- * One row of a track list: the key mark, the BPM and, when the track falls in a pile, its tag in the colour of
- * that pile. The pile panel on the Dig screen draws the same row, with the tempo line as a note.
+ * One row of a track list: the key mark, the BPM and, when the track falls in a column, its tag in the colour of
+ * that column.
  */
 export function pickerRow(props: {
   track: Track;
@@ -123,8 +123,6 @@ export function pickerRow(props: {
   uncovered: boolean;
   count: number;
   adding: boolean;
-  /** A short line after the artist, in the colour of the pile: the tempo line in the pile panel. */
-  note?: string;
   onPick: (row: HTMLElement) => void;
 }): JSX.Element {
   const { track, kind } = props;
@@ -156,15 +154,7 @@ export function pickerRow(props: {
           {props.count > 0 && <span class="num picker-row-count" title="Already in the set">{`x${props.count}`}</span>}
           {props.uncovered && !props.current && <span class="picker-row-dot" title="uncovered" />}
         </span>
-        <span class="ellipsis muted picker-row-artist">
-          {track.artist}
-          {props.note !== undefined && (
-            <>
-              {track.artist === '' ? '' : ' - '}
-              <span class="picker-row-note">{props.note}</span>
-            </>
-          )}
-        </span>
+        <span class="ellipsis muted picker-row-artist">{track.artist}</span>
       </span>
       <span class="num picker-row-bpm">{track.bpm ?? '-'}</span>
       <span class="picker-row-key">

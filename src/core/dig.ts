@@ -5,9 +5,9 @@ import { compareBpm } from './pitch';
 import type { KeyCode, Track } from './types';
 
 /**
- * Crate digging: you stand on one track, and everything that fits after it falls into five piles,
+ * Crate digging: you stand on one track, and everything that fits after it falls into five columns,
  * one per kind of jump on the wheel. This module is the whole rule set behind that screen, with no
- * DOM in it, so the counts a DJ reads on a pile header can be checked in a unit test.
+ * DOM in it, so the counts a DJ reads on a column head can be checked in a unit test.
  *
  * The harmonic part is not re-derived here: `keyRelation` from the matcher already names how two
  * keys relate, and a kind is just a name and a place for one of those relations.
@@ -17,7 +17,7 @@ export type JumpKindId = 'same' | 'up' | 'boost' | 'relative' | 'down';
 
 export interface JumpKind {
   id: JumpKindId;
-  /** Short name on the pile header and the pill. */
+  /** Short name on the column head and the pill. */
   name: string;
   /** The mark in the pill's icon. */
   tag: string;
@@ -30,6 +30,13 @@ export interface JumpKind {
 const step = (from: KeyCode, steps: number): KeyCode => keyFromWheel(wheelNumber(from) + steps, from.mode);
 
 export const JUMP_KINDS: readonly JumpKind[] = [
+  {
+    id: 'down',
+    name: '-1 down',
+    tag: '-1',
+    why: () => 'One step counter-clockwise: smooth, a touch darker.',
+    target: (from) => step(from, -1),
+  },
   {
     id: 'same',
     name: 'Same key',
@@ -59,13 +66,6 @@ export const JUMP_KINDS: readonly JumpKind[] = [
       from.mode === 'major' ? 'Major to its minor: same notes, deeper mood.' : 'Minor to its major: same notes, lighter mood.',
     target: (from) => keyFromWheel(wheelNumber(from), from.mode === 'minor' ? 'major' : 'minor'),
   },
-  {
-    id: 'down',
-    name: '-1 down',
-    tag: '-1',
-    why: () => 'One step counter-clockwise: smooth, a touch darker.',
-    target: (from) => step(from, -1),
-  },
 ];
 
 export const ALL_KIND_IDS: readonly JumpKindId[] = JUMP_KINDS.map((k) => k.id);
@@ -74,7 +74,7 @@ export function jumpKind(id: JumpKindId): JumpKind {
   return JUMP_KINDS.find((k) => k.id === id) as JumpKind;
 }
 
-/** Which pile a key relation belongs in. Null for the relations this screen leaves out on purpose. */
+/** Which column a key relation belongs in. Null for the relations this screen leaves out on purpose. */
 export function kindForRelation(type: KeyRelationType): JumpKindId | null {
   if (type === 'same') return 'same';
   if (type === 'step-up') return 'up';
@@ -118,10 +118,10 @@ export interface TempoFit {
   mode: TempoMode;
 }
 
-/** A pile size this high means "show them all". */
+/** A column size this high means "show them all". */
 export const ALL_PER_PILE = 20;
 
-export const DEFAULT_PER_PILE = 8;
+export const DEFAULT_PER_PILE = 10;
 
 /** The pitch the next track needs, also at half or double time, and whether a fader of `range` percent reaches it. */
 export function tempoFit(fromBpm: number | undefined, toBpm: number | undefined, range: number): TempoFit {
@@ -153,12 +153,12 @@ export interface DigOptions {
 
 export interface Pile {
   kind: JumpKind;
-  /** The key this pile holds, or null when the current track has no key. */
+  /** The key this column holds, or null when the current track has no key. */
   key: KeyCode | null;
   all: DigCard[];
   inTempo: DigCard[];
   offTempo: DigCard[];
-  /** The cards actually on the table, after the tempo filter and the per-pile cap. */
+  /** The cards actually on the table, after the tempo filter and the cap per column. */
   shown: DigCard[];
   /** How many the cap left off. */
   hidden: number;
@@ -171,14 +171,6 @@ function pickCards(inTempo: DigCard[], offTempo: DigCard[], filter: TempoFilter)
   return inTempo.concat(offTempo);
 }
 
-/**
- * Every card of a pile, in the order of the table: what the tempo counter lets through, the ones in
- * tempo first. The table shows the first few of these (the cap of the pile); the panel shows them all.
- */
-export function pileCards(pile: Pile, filter: TempoFilter): DigCard[] {
-  return pickCards(pile.inTempo, pile.offTempo, filter);
-}
-
 function byTempoThenTitle(a: DigCard, b: DigCard): number {
   const da = a.tempo.pitch === null ? 999 : Math.abs(a.tempo.pitch);
   const db = b.tempo.pitch === null ? 999 : Math.abs(b.tempo.pitch);
@@ -186,8 +178,8 @@ function byTempoThenTitle(a: DigCard, b: DigCard): number {
 }
 
 /**
- * The five piles around the current track. One pass over the library: every track that has a key
- * relation to the current one lands in the pile of that relation, with its tempo measured.
+ * The five columns around the current track. One pass over the library: every track that has a key
+ * relation to the current one lands in the column of that relation, with its tempo measured.
  */
 export function buildPiles(current: Track | null, tracks: readonly Track[], options: DigOptions): Pile[] {
   const kinds = JUMP_KINDS.filter((k) => options.kinds.includes(k.id));
@@ -224,8 +216,8 @@ export function buildPiles(current: Track | null, tracks: readonly Track[], opti
 }
 
 /**
- * The pile a key falls in when it is played after another: the jump from `from` to `to` in the
- * terms of the five piles, or null when either has no key or the two do not relate that way.
+ * The column a key falls in when it is played after another: the jump from `from` to `to` in the
+ * terms of the five columns, or null when either has no key or the two do not relate that way.
  */
 export function kindBetween(from: KeyCode | undefined, to: KeyCode | undefined): JumpKind | null {
   if (!from || !to) return null;
@@ -235,8 +227,8 @@ export function kindBetween(from: KeyCode | undefined, to: KeyCode | undefined):
 }
 
 /**
- * For a reference track, the pile every other track would land in: the colour and label a row of
- * the shared track list carries on every tab. One pass, the same rules as the piles themselves.
+ * For a reference track, the column every other track would land in: the colour and label a row of
+ * the shared track list carries on every tab. One pass, the same rules as the columns themselves.
  */
 export function fitIndex(from: Track | null, tracks: readonly Track[], range: number): Map<string, JumpKind> {
   const index = new Map<string, JumpKind>();
@@ -247,7 +239,7 @@ export function fitIndex(from: Track | null, tracks: readonly Track[], range: nu
 }
 
 /**
- * The jump a set transition makes, in the terms of the piles: its kind when the keys relate as one
+ * The jump a set transition makes, in the terms of the columns: its kind when the keys relate as one
  * of the five, `null` for the other relations (a diagonal, a parallel key), and `pitched` when the
  * transition only works with a pitch change.
  */

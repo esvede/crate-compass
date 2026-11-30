@@ -183,36 +183,26 @@ test.describe('the set builder', () => {
 });
 
 test.describe('the dig', () => {
-  test('twenty small wheel events flip nothing, and one notch flips one card', async ({ page }) => {
+  test('a wheel over a column scrolls the column and flips nothing', async ({ page }) => {
     await openDemo(page);
     await page.locator('.picker-row').nth(2).click();
-    const pile = page.locator('.dig-pile[data-pile="same"]');
-    const front = pile.locator('.dig-card.front');
-    const before = await front.getAttribute('data-card');
-    await pile.evaluate(async (el) => {
-      for (let i = 0; i < 20; i++) {
-        el.dispatchEvent(new WheelEvent('wheel', { deltaY: 4, deltaMode: 0, bubbles: true, cancelable: true }));
-        await new Promise((resolve) => setTimeout(resolve, 16));
-      }
-    });
-    await page.waitForTimeout(500);
-    expect(await front.getAttribute('data-card')).toBe(before);
-
-    await pile.evaluate((el) => el.dispatchEvent(new WheelEvent('wheel', { deltaY: 100, deltaMode: 0, bubbles: true, cancelable: true })));
-    await expect(front).not.toHaveAttribute('data-card', before ?? '');
-    const after = await front.getAttribute('data-card');
-    // The pause after a flip swallows the tail of the same gesture.
-    await pile.evaluate((el) => el.dispatchEvent(new WheelEvent('wheel', { deltaY: 100, deltaMode: 0, bubbles: true, cancelable: true })));
-    await page.waitForTimeout(100);
-    expect(await front.getAttribute('data-card')).toBe(after);
+    const cards = page.locator('.dig-col[data-pile="down"] .dig-col-cards');
+    const first = await cards.locator('.dig-card').first().getAttribute('data-card');
+    const box = (await cards.locator('.dig-card').first().boundingBox()) as { x: number; y: number; width: number; height: number };
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.mouse.wheel(0, 200);
+    await page.waitForTimeout(300);
+    // The same cards in the same order: the wheel moved the box, not the cards.
+    expect(await cards.locator('.dig-card').first().getAttribute('data-card')).toBe(first);
+    expect(await page.locator('.dig-card.front').count()).toBe(0);
   });
 
   test('the trail is one line, shows the last five steps, and folds the older ones behind +N', async ({ page }) => {
     await openDemo(page);
     await page.locator('.picker-row').nth(2).click();
     for (let i = 0; i < 14; i++) {
-      const piles = await page.locator('.dig-pile .dig-card.front').count();
-      await page.locator('.dig-pile .dig-card.front').nth(i % piles).click({ force: true });
+      const tops = page.locator('.dig-col-cards > .dig-card:first-child');
+      await tops.nth(i % (await tops.count())).click({ force: true });
       await expect(page.locator('.dig-trail-label')).toHaveText(`trail ${i + 2}`);
     }
     await page.mouse.move(2, 2);
@@ -239,8 +229,8 @@ test.describe('the dig', () => {
   test('a click in the list starts a new trail, and the same track twice is no step', async ({ page }) => {
     await openDemo(page);
     await page.locator('.picker-row').nth(2).click();
-    await page.locator('.dig-pile[data-pile="same"] .dig-card.front').click({ force: true });
-    await page.locator('.dig-pile[data-pile="up"] .dig-card.front').click({ force: true });
+    await page.locator('.dig-col[data-pile="same"] .dig-card').first().click({ force: true });
+    await page.locator('.dig-col[data-pile="up"] .dig-card').first().click({ force: true });
     await expect(page.locator('.dig-trail-label')).toHaveText('trail 3');
     await page.locator('.picker-row').nth(7).click();
     await expect(page.locator('.dig-trail-label')).toHaveText('trail 1');

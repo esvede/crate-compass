@@ -64,7 +64,7 @@ test('a press outside the legend closes it', async ({ page }) => {
   await expect(page.locator('.legend-card')).toHaveCount(0);
 });
 
-test('the legend explains the five jumps with the marks and sentences the piles use', async ({ page }) => {
+test('the legend explains the five jumps with the marks and sentences the columns use', async ({ page }) => {
   await openDemo(page);
   await legendButton(page).click();
   const card = page.locator('.legend-card');

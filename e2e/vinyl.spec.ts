@@ -5,7 +5,7 @@ import { waitForStored } from './persisted';
 /** Dig from the first track in the list that has a key: the middle of the board is then that track. */
 async function digFromAKeyedTrack(page: Page): Promise<void> {
   await page.locator('.picker-row', { has: page.locator('.picker-row-key b') }).first().click();
-  await expect(page.locator('.dig-centre-title')).toBeVisible();
+  await expect(page.locator('.dig-now-title')).toBeVisible();
 }
 
 /** The edit dialog under the middle track: key, BPM and its place on a record. */
@@ -40,15 +40,15 @@ test('pitch range setting is available next to key notation', async ({ page }) =
   await expect(page.getByLabel('Pitch range')).toHaveValue('6');
 });
 
-test('no key lock shows the key a record lands in at a chosen pitch, and the piles follow it', async ({ page }) => {
+test('no key lock shows the key a record lands in at a chosen pitch, and the columns follow it', async ({ page }) => {
   await digFromAKeyedTrack(page);
-  const sameKey = await page.locator('.dig-pile[data-pile="same"] .dig-pile-key').innerText();
+  const sameKey = await page.locator('.dig-col[data-pile="same"] .dig-col-key').innerText();
 
   await page.getByRole('button', { name: 'No key lock' }).click();
   await page.getByLabel('Pitch change, without key lock').fill('6');
   await expect(page.getByText(/At \+6% this lands in/)).toBeVisible();
-  // About a semitone up: the pile of the same key now holds another key than the record's own.
-  await expect(page.locator('.dig-pile[data-pile="same"] .dig-pile-key')).not.toHaveText(sameKey);
+  // About a semitone up: the column of the same key now holds another key than the record's own.
+  await expect(page.locator('.dig-col[data-pile="same"] .dig-col-key')).not.toHaveText(sameKey);
 });
 
 test('quick manual entry corrects a track\'s key and BPM, and marks it as entered by you', async ({ page }) => {
@@ -62,21 +62,21 @@ test('quick manual entry corrects a track\'s key and BPM, and marks it as entere
   await page.getByRole('button', { name: 'Done' }).click();
 
   await expect(page.getByRole('dialog')).toBeHidden();
-  await expect(page.locator('.dig-centre-key')).toHaveText('3A');
-  await expect(page.locator('.dig-centre-bpm b')).toHaveText('128');
+  await expect(page.locator('.dig-now-key')).toHaveText('3A');
+  await expect(page.locator('.dig-now-bpm b')).toHaveText('128');
   await expect(page.locator('.dig-centre-note')).toContainText('entered by you');
 });
 
 test('a bad key entry shows an error instead of saving', async ({ page }) => {
   await digFromAKeyedTrack(page);
-  const key = await page.locator('.dig-centre-key').innerText();
+  const key = await page.locator('.dig-now-key').innerText();
   await openEdit(page);
 
   await page.getByLabel('Enter or correct the key').fill('not a key');
   await page.getByLabel('Enter or correct the key').press('Tab');
   await expect(page.getByText('Not a key we recognise. Try 8A, Am or A minor.')).toBeVisible();
   await page.keyboard.press('Escape');
-  await expect(page.locator('.dig-centre-key')).toHaveText(key);
+  await expect(page.locator('.dig-now-key')).toHaveText(key);
 });
 
 test('every card says how much pitch it needs on the fader set in the header', async ({ page }) => {
@@ -175,5 +175,5 @@ test('a side that is not a side is refused, and nothing is saved', async ({ page
   await page.getByLabel('Side of the record').press('Tab');
   await expect(page.getByText('A side is one or two letters: A, B, or AA on a double.')).toBeVisible();
   await page.getByRole('button', { name: 'Done' }).click();
-  await expect(page.locator('.dig-centre')).not.toContainText('side A1');
+  await expect(page.locator('.dig-now')).not.toContainText('side A1');
 });

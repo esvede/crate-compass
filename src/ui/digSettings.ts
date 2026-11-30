@@ -2,7 +2,7 @@ import { ALL_KIND_IDS, ALL_PER_PILE, DEFAULT_PER_PILE } from '../core/dig';
 import type { JumpKindId } from '../core/dig';
 
 /**
- * What the DJ set on the Dig screen: which jumps they want to see, how deep a pile goes and whether
+ * What the DJ set on the Dig screen: which jumps they want to see, how deep a column goes and whether
  * they play without key lock. How strict the tempo is, is the pitch range in the header: one setting
  * for every screen. These describe a habit, not a library, so they outlive the import and a reload.
  * localStorage, not the IndexedDB store the library sits in: this is a handful of numbers that the
@@ -12,9 +12,9 @@ export const DIG_SETTINGS_KEY = 'crate-compass.dig';
 
 export interface DigSettings {
   kinds: JumpKindId[];
-  /** 2 to 20 cards; 20 means all of them. */
+  /** Cards per column, 2 to 20; 20 means all of them. */
   maxPerPile: number;
-  /** Playing without key lock: the pitch fader moves the key too, and the piles follow it. */
+  /** Playing without key lock: the pitch fader moves the key too, and the columns follow it. */
   noKeyLock: boolean;
 }
 
@@ -26,11 +26,19 @@ export const DEFAULT_DIG_SETTINGS: DigSettings = {
 
 const clamp = (value: number, min: number, max: number): number => Math.min(max, Math.max(min, value));
 
+/**
+ * The settings format. Version 2 is the columns: the default depth went from 8 to 10, so a depth of 8
+ * saved by version 1 is the old default and not a choice, and moves to the new one.
+ */
+const SETTINGS_VERSION = 2;
+const OLD_DEFAULT_DEPTH = 8;
+
 export function loadDigSettings(): DigSettings {
   try {
     const raw = globalThis.localStorage?.getItem(DIG_SETTINGS_KEY);
     if (raw === null || raw === undefined) return { ...DEFAULT_DIG_SETTINGS, kinds: [...ALL_KIND_IDS] };
-    const saved = JSON.parse(raw) as Partial<DigSettings>;
+    const saved = JSON.parse(raw) as Partial<DigSettings> & { v?: number };
+    if (saved.v !== SETTINGS_VERSION && saved.maxPerPile === OLD_DEFAULT_DEPTH) saved.maxPerPile = DEFAULT_PER_PILE;
     const kinds = Array.isArray(saved.kinds) ? ALL_KIND_IDS.filter((id) => saved.kinds?.includes(id)) : [];
     return {
       kinds: kinds.length > 0 ? [...kinds] : [...ALL_KIND_IDS],
@@ -45,7 +53,7 @@ export function loadDigSettings(): DigSettings {
 
 export function saveDigSettings(settings: DigSettings): void {
   try {
-    globalThis.localStorage?.setItem(DIG_SETTINGS_KEY, JSON.stringify(settings));
+    globalThis.localStorage?.setItem(DIG_SETTINGS_KEY, JSON.stringify({ ...settings, v: SETTINGS_VERSION }));
   } catch {
     // Nothing to do: the screen works, it just will not remember.
   }
