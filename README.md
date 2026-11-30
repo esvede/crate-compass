@@ -5,44 +5,58 @@ after it stands in five columns side by side, one per kind of jump on the key wh
 scroll a column to dig deeper, click a card and it becomes the selected track. Everything runs in your browser: nothing
 is uploaded, no accounts, no tracking.
 
-This is version 1.1. The [changelog](CHANGELOG.md) lists what it brings.
-
 ![The Dig screen](docs/screenshots/dig.png)
 
-## What it does
+## 🚀 Three ways to use it
 
-- **Dig.** The selected track sits in a slim bar on top (key mark, title, artist, BPM, genre, and "Edit key and BPM"),
-  and five columns stand under it in the order of the wheel: -1 down, same key, +1 up, +2 boost, relative. A column head
-  has the mark, the name, the key that jump lands in and how many of its tracks are in tempo ("28 in tempo of 37"); its
-  tooltip says in one sentence what that jump does. The cards are compact sleeves with the title, artist, BPM and the
-  tempo line ("same tempo", "pitch +1.6%", "half time", "beyond ±10%") in the colour of the jump: in tempo first, then
-  by the smallest pitch a card needs, and the ones off tempo last with a dashed edge. A column with more cards than fit
-  scrolls on its own, and "per column" (10 to start, or all) sets how deep each one goes. A hovered card lifts and lights
-  up, a click makes it the selected track, and the arrow keys move between the cards and the columns with Enter to
-  select. The page never scrolls on Dig. The trail at the top is one line: the last five steps, each with its key mark,
-  and the older ones behind a "+N" chip that jumps back to any step. A track picked from the list starts a new trail. On
-  a phone one column shows at a time: swipe sideways or tap a pill to switch.
-- **One app, one track list.** Dig, Key wheel and Set builder share the track list on the left: search, a Samples
-  switch, and every row with its key mark, its BPM and the colour of the column it would land in. What a click does is
-  the only difference: dig from the track, select it for the wheel, or add it to the set. Every screen fills the
-  window and scrolls only inside its own list. A legend button at the bottom right of every tab explains every colour
-  and mark.
-- **Your own settings**, remembered: which jumps you want to see, how deep a column goes, and whether you play without
-  key lock. In tempo means your pitch fader reaches it, on the range you pick in the header. The three counters at the top (matches, in tempo, off tempo) double as a
-  quick filter.
-- **Samples and one-shots** are recognised and hidden behind a count, so SNARE9 and CLAP stay out of the way.
-- **A library view** with search and filters, built to stay smooth at 10,000 tracks.
-- **A key wheel**: a tick per key, its length the number of tracks in it, with the selected track big on top. Hover a
-  key and it lights up in the colour of its jump from the selected track; click one to keep the list of its tracks,
-  shown as cards with the tempo line of the Dig table.
-- **A set builder**: add tracks with a click, the + on a row or by dragging them in, reorder by mouse or keyboard, see
-  the jump between every two tracks in the colour and mark of its column and the energy curve as you go, bridge from A to
-  B with a graph search, run a health check, and export to rekordbox XML, M3U8, CSV or a printable set list.
-- **For vinyl**: side, position, RPM and record fields, a small edit dialog under the track in the middle for a key, a
-  BPM or a place on a record the file never had, a pitch-fader range setting, a "no key lock" setting that shows the
-  key a record lands in at a given pitch, digs around that key and marks the cards whose key the pitch would move, and a records view grouped by the record a track
-  sits on.
-- **Light and dark**, following your system until you pick one, and then remembering your pick.
+**1. Try it now, nothing to install**
+
+Open **[sjoeff.com/tools/crate-compass](https://sjoeff.com/tools/crate-compass/)** in your browser and click
+"Try the demo library", or drop in your own library export. It works right away, and your music data never leaves
+your computer.
+
+**2. Download it and use it offline**
+
+For the laptop in the booth, without internet:
+
+1. Go to the [latest release](https://github.com/esvede/crate-compass/releases/latest) and download
+   `crate-compass-offline-1.1.zip` (under Assets).
+2. Unzip it.
+3. Double-click **Crate Compass.html**. It opens in your browser (Chrome, Edge or Firefox). No install, no internet.
+
+Your collection and sets are kept by that browser on that computer, so use the same browser each time. Export your sets
+now and then from the Set builder as a back-up, and keep your library file.
+
+**3. Build it yourself**
+
+Are you a developer? Skip to [For developers](#for-developers) at the bottom.
+
+## 🎛️ What it does
+
+- **Dig**: click a track and see what fits next, in five columns: one key down, same key, one key up, a two-step boost,
+  and the relative key. Tracks in tempo come first, with the pitch you need to get there.
+- **Key wheel**: your whole library on the wheel, with the selected track on top. Click a key to see its tracks.
+- **Library**: search and filter your collection, smooth even at 10,000 tracks.
+- **Records**: for vinyl. Side, position, RPM and record fields, and a view grouped by record.
+- **Set builder**: drag tracks in, reorder them, see every key jump and the energy curve, find a bridge from one track
+  to another, and export to rekordbox XML, M3U8, CSV or a printable set list.
+- **Report**: what came in from your file, and what is missing.
+
+The track list on the left is the same on every screen. A **Legend** button at the bottom right explains every colour
+and mark. Light and dark mode follow your system, or your own pick.
+
+<details>
+<summary>More detail for the curious</summary>
+
+- The three counters at the top (matches, in tempo, off tempo) double as a quick filter.
+- "In tempo" means your pitch fader reaches it, on the range you pick in the header (for example ±8% or ±10%).
+- "No key lock" shows the key a record lands in at a given pitch, and digs around that key.
+- Samples and one-shots (SNARE9, CLAP) are recognised and kept out of the way.
+- The trail at the top shows your last steps; click one to jump back.
+- On a phone, Dig shows one column at a time: swipe or tap to switch.
+- Missing a key or a BPM? Type it in with "Edit key and BPM" under the selected track.
+
+</details>
 
 | Dig on a phone | The legend | Key wheel |
 | --- | --- | --- |
@@ -52,47 +66,48 @@ This is version 1.1. The [changelog](CHANGELOG.md) lists what it brings.
 | --- | --- | --- |
 | ![Library view](docs/screenshots/library.png) | ![Set builder](docs/screenshots/set.png) | ![Records view](docs/screenshots/records.png) |
 
-## Getting your library out, in about 30 seconds
+## 📥 Getting your library in
 
-Crate Compass reads rekordbox XML, Traktor NML, VirtualDJ XML, CSV, Discogs collection CSV, M3U and M3U8. Drop the file
-on the start screen, or pick it with the button. Nothing leaves your machine.
+Crate Compass reads the file your DJ software already has. Drop it on the start screen, or pick it with the button.
 
-- **rekordbox**: `File` > `Export Collection in xml format`, save it anywhere, drop it in.
-- **Traktor**: no export needed. Take `collection.nml` from
-  `Documents/Native Instruments/Traktor <version>/`, drop it in.
-- **VirtualDJ**: no export needed. Take `database.xml` from `Documents/VirtualDJ/`, drop it in.
-- **Discogs**: on your collection page choose `Export`, wait for the mail or the Exports page, download the CSV,
-  drop it in. Your folders come through as tags.
-- **Serato, Engine DJ, iTunes or anything else**: export or save a CSV with at least a title and an artist. A BPM and a
-  key column make it useful; the column names do not matter, you get a chance to correct the guess before importing.
-- **A playlist**: an M3U or M3U8 file works too, though those carry only file names, so expect to fill in keys.
+| Software | What to do |
+| --- | --- |
+| rekordbox | `File` > `Export Collection in xml format`, then drop the file in. |
+| Traktor | No export needed: drop in `collection.nml` from `Documents/Native Instruments/Traktor <version>/`. |
+| VirtualDJ | No export needed: drop in `database.xml` from `Documents/VirtualDJ/`. |
+| Discogs | On your collection page choose `Export`, download the CSV, drop it in. Your folders become tags. |
+| Serato, Engine DJ, iTunes, other | Save a CSV with at least a title and an artist; BPM and key make it useful. You can correct the columns before importing. |
+| A playlist | M3U or M3U8 works too, but those only carry file names, so expect to fill in keys. |
 
-No key or no BPM on a track is not fatal: the import report lists what is missing, and you can type a key or a BPM in
-by hand with "Edit key and BPM" under the track in the middle of the Dig screen.
+## 🔒 Your data stays yours
 
-## Offline use
+There is no server behind Crate Compass. Your library is read in your browser and kept in your browser, on your
+computer. Nothing is uploaded, there are no accounts, and there is no tracking. "Clear my data" at the bottom removes
+everything.
 
-For a DJ without internet on the laptop and without a wish to install anything: `npm run build:offline` makes
-`dist-offline/Crate Compass.html`, one file that opens by double-click in Chrome, Edge or Firefox, and a zip around it
-(`crate-compass-offline-1.1.zip`) with the licences and a short read me. The page makes no request at all. Your library
-and sets are kept by the browser you open it in, on that computer: use the same browser each time, and make a back-up of
-your sets with the export buttons. In a private window, or with site data blocked, nothing can be kept and the footer says so.
+## 💛 Free to use, free to share
 
-## Development
+Crate Compass is open source under the [MIT License](LICENSE). Download it, use it at home or at a gig, change it, build
+on it, or put it in your own project: that is what it is for. Just keep the licence notice with the code.
+
+The idea and the design are by [sjoeff](https://sjoeff.com). A mention or a link back is always appreciated.
+
+<a id="for-developers"></a>
+## 🛠️ For developers
 
 Needs Node 22.
 
 ```bash
 npm ci
-npm run dev        # local dev server
-npm test           # unit tests (Vitest)
-npm run test:e2e   # browser tests (Playwright)
+npm run dev            # local dev server
+npm test               # unit tests (Vitest)
+npm run test:e2e       # browser tests (Playwright)
 npm run lint
 npm run typecheck
-npm run build
+npm run build          # the web build in dist/
+npm run build:offline  # the one-file offline page and its zip in dist-offline/
 ```
 
 `node scripts/screenshots.mjs` (after a build) regenerates the images above; `node scripts/contrast.mjs` checks every
-colour that carries meaning against WCAG AA in both themes.
-
-Licensed under the MIT License.
+colour that carries meaning against WCAG AA in both themes. The [changelog](CHANGELOG.md) lists what each version
+brought.
