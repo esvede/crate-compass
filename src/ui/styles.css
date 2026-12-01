@@ -506,6 +506,11 @@ footer {
   margin: 0;
 }
 
+/* When the sentence has to break, it breaks between its two sentences, never in the middle of one. */
+.footer-text .keep {
+  white-space: nowrap;
+}
+
 /* Importing state */
 
 .importing {

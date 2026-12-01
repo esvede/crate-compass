@@ -9,7 +9,11 @@ export function Footer(props: { canStore: boolean; onClear: () => void; children
     <footer class="muted">
       <p class="footer-text">
         {props.canStore
-          ? 'Your library stays in this browser. Nothing is uploaded.'
+          ? (
+              <>
+                <span class="keep">Your library stays in this browser.</span> <span class="keep">Nothing is uploaded.</span>
+              </>
+            )
           : 'This browser will not keep your library for this page, so it is gone when you close the tab. Allow site data for it, or use a normal window.'}{' '}
         <button type="button" class="link" onClick={props.onClear}>
           Clear my data

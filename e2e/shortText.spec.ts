@@ -34,3 +34,13 @@ test('the footer sentence has the full width of the footer next to a library, wi
   expect(free).toBeLessThan(2);
   expect(padBottom).toBeGreaterThanOrEqual(48);
 });
+
+test('the footer sentence only breaks between its two sentences, on every width', async ({ page }) => {
+  for (const width of [320, 390, 768]) {
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto('/');
+    await expect(page.locator('footer .footer-text .keep').first()).toBeVisible();
+    const lines = await page.locator('footer .footer-text .keep').evaluateAll((spans) => spans.map((s) => s.getClientRects().length));
+    expect(lines, `at ${width}px`).toEqual([1, 1]);
+  }
+});
