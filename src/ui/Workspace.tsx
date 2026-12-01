@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { JSX } from 'preact';
 import { newId } from '../core/id';
 import { formatKey, KEY_NOTATION_LABELS } from '../core/keys';
@@ -97,15 +97,17 @@ export function Workspace(props: {
   // Opening the workspace (for example after "Try the demo library") would otherwise leave focus
   // on a button that just unmounted, which falls back to the document body. The panel is tall, so
   // without preventScroll the browser's default scroll-into-view shifts the page down and hides
-  // the header the DJ just landed on.
-  useEffect(() => {
+  // the header the DJ just landed on. A layout effect, so the focus moves in the same commit as the
+  // unmount: a plain effect runs after paint, and until then the focus sits on the body.
+  useLayoutEffect(() => {
     panelRef.current?.focus({ preventScroll: true });
   }, []);
 
   // A tab switch triggered by picking a track (library row, wheel zoom list) should carry focus
   // into the panel that opens; a tab switch from the tablist itself should not steal focus away
-  // from the tab the DJ is arrowing through.
-  useEffect(() => {
+  // from the tab the DJ is arrowing through. A layout effect for the same reason as above: the row
+  // that had the focus is gone in this commit, so the panel takes it before the next paint.
+  useLayoutEffect(() => {
     if (!focusPanelOnNextTabChange.current) return;
     focusPanelOnNextTabChange.current = false;
     panelRef.current?.focus();

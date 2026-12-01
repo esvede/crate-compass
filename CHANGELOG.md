@@ -10,6 +10,9 @@ All notable changes to Crate Compass.
   two sentences, never in the middle of one.
 - **No lone word on the second line of a heading.** Headings of the third level, such as "Between two tracks in the Set
   builder" in the Legend, no longer end on a single word.
+- **Picking a track with the keyboard no longer drops the focus for a moment.** After Enter on a row of the Library, the
+  focus sat on the page itself until the next paint, before it moved into the Dig screen. It now moves in the same step
+  as the switch. A test (`e2e/keyboard.spec.ts`) reads the focus at the moment the Dig tab is selected.
 - Tests (`e2e/shortText.spec.ts`) measure that the footer sentence has the full width of the footer and breaks only between its two sentences, from 320px up.
 
 ## 1.2.0 - 2026-11-30
