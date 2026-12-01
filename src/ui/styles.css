@@ -216,7 +216,8 @@ h3 {
 /* Long reading text may hyphen-balance; short text never gets a width that could break it. */
 p,
 li,
-h2 {
+h2,
+h3 {
   text-wrap: pretty;
 }
 
@@ -3614,7 +3615,9 @@ button.key-row:not(.related) .key-row-tempo {
 @media (max-width: 700px) {
   /* On a phone the page scrolls, so the button and the card stay fixed to the window. */
   footer {
-    padding-right: 96px;
+    /* The Legend button floats at the bottom right of the window, so the room it needs is below the text,
+       not beside it: a strip reserved at the right made the footer sentence break early. */
+    padding-bottom: 52px;
   }
 
   .legend-btn {

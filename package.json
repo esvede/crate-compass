@@ -1,6 +1,6 @@
 {
   "name": "crate-compass",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "description": "A free, open source harmonic mixing assistant for DJs. Runs entirely in the browser.",
   "license": "MIT",
   "private": true,

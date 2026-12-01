@@ -2,6 +2,15 @@
 
 All notable changes to Crate Compass.
 
+## 1.2.1 - 2026-12-01
+
+- **The footer sentence no longer breaks early on a phone.** "Your library stays in this browser. Nothing is uploaded." had
+  a strip of 96px reserved at its right for the floating Legend button, so it broke after "Nothing is" with room to spare. The
+  room for the button is now below the text, and the sentence has the whole width.
+- **No lone word on the second line of a heading.** Headings of the third level, such as "Between two tracks in the Set
+  builder" in the Legend, no longer end on a single word.
+- A test (`e2e/shortText.spec.ts`) measures that the footer sentence has the full width of the footer on a phone.
+
 ## 1.2.0 - 2026-11-30
 
 - **The app fits the window.** The whole app, header, work area, footer and the Legend button, stands inside the window
